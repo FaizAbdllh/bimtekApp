@@ -72,10 +72,6 @@
                     <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Panitia</p>
                     <p class="mt-2 text-2xl font-semibold text-gray-800">{{ $bimtek->panitia->count() }}</p>
                 </div>
-                <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 p-4">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Belum Aktivasi Akun</p>
-                    <p class="mt-2 text-2xl font-semibold text-gray-800">{{ $bimtek->peserta->where('is_active', false)->count() }}</p>
-                </div>
             </div>
 
             {{-- DATATABLE CARD INDEKS PESERTA --}}
@@ -134,8 +130,8 @@
                                 <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 w-12">No</th>
                                 <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Peserta</th>
                                 <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">NIP</th>
-                                <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Asal Instansi / Sekolah</th>
-                                <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Akses Akun</th>
+                                <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Asal Instansi</th>
+                                
                                 <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Status Verifikasi</th>
                                 @if($canManage)
                                     <th class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Aksi</th>
@@ -150,7 +146,7 @@
                                         ->where('user_id', $peserta->id)
                                         ->first();
 
-                                    $statusVerifikasi = $assignment->status_verifikasi ?? 'pending';
+                                    $statusVerifikasi = $assignment->status_verifikasi ?? 'invited';
                                 @endphp
 
                                 <tr class="hover:bg-gray-100 transition-colors"
@@ -177,22 +173,30 @@
 
                                     <td class="px-6 py-4 text-sm text-gray-700 align-middle max-w-[200px] break-words">{{ $peserta->asal_instansi ?? '-' }}</td>
 
-                                    <td class="px-6 py-4 whitespace-nowrap align-middle">
-                                        @if($peserta->is_active)
-                                            <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Aktif</span>
-                                        @else
-                                            <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">Belum Aktivasi</span>
-                                        @endif
-                                    </td>
+                                    
 
                                     <td class="px-6 py-4 whitespace-nowrap align-middle">
                                         @if($bimtek->butuh_verifikasi_dokumen)
-                                            @if($statusVerifikasi === 'verified')
-                                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Terverifikasi</span>
+                                            @if($statusVerifikasi === 'invited')
+                                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
+                                                    Belum Unggah
+                                                </span>
+                                            @elseif($statusVerifikasi === 'pending')
+                                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
+                                                    Menunggu Review
+                                                </span>
                                             @elseif($statusVerifikasi === 'rejected')
-                                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">Perlu Koreksi</span>
+                                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
+                                                    Perlu Koreksi
+                                                </span>
+                                            @elseif($statusVerifikasi === 'verified')
+                                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
+                                                    Terverifikasi
+                                                </span>
                                             @else
-                                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Menunggu Review</span>
+                                                <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
+                                                    Belum Ditentukan
+                                                </span>
                                             @endif
                                         @else
                                             <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">Tanpa Verifikasi</span>
@@ -224,7 +228,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $canManage ? 8 : 6 }}" class="px-6 py-8">
+                                    <td colspan="{{ $canManage ? 7 : 5 }}" class="px-6 py-8">
                                         <div class="text-center">
                                             <svg class="mx-auto h-12 w-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
