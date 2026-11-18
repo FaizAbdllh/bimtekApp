@@ -72,7 +72,7 @@
                 </div>
 
                 {{-- Deteksi Fleksibel Penyematan Surat Undangan Berformat PDF --}}
-                @if($bimtek->file_surat_final_path || $bimtek->file_surat_draft_path)
+                @if($bimtek->file_surat_undangan_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($bimtek->file_surat_undangan_path))
                     <div class="alert-success">
                         <strong>📎 Surat Undangan Terlampir:</strong><br>
                         <span style="display: block; margin-top: 2px; font-weight: 500; line-height: 1.4;">Surat pendelegasian resmi undangan peserta dari Pokja terkait telah disematkan otomatis pada berkas lampiran email ini.</span>

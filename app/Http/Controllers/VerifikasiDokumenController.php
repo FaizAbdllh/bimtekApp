@@ -258,7 +258,17 @@ class VerifikasiDokumenController extends Controller
             ->where('dokumen_persyaratan_peserta.status', 'approved')
             ->count();
 
-        if ($jumlahDokumenWajib > 0 && $jumlahDokumenWajib === $jumlahApproved) {
+                if ($jumlahDokumenWajib > 0 && $jumlahDokumenWajib === $jumlahApproved) {
+            $statusSekarang = DB::table('bimtek_pesertas')
+                ->where('bimtek_id', $bimtek->id)
+                ->where('user_id', $userId)
+                ->value('status_verifikasi');
+
+            // Sudah verified: jangan proses dan kirim email lagi
+            if ($statusSekarang === 'verified') {
+                return;
+            }
+
             DB::table('bimtek_pesertas')
                 ->where('bimtek_id', $bimtek->id)
                 ->where('user_id', $userId)
@@ -266,8 +276,6 @@ class VerifikasiDokumenController extends Controller
 
             try {
                 $peserta = User::find($userId);
-
-                // Mengirim email pemberitahuan bahwa seluruh dokumen sah dan akun terverifikasi penuh
                 Mail::to($peserta->email)->send(
                     new DokumenVerifiedRejectedMail($bimtek, $peserta, 'verified')
                 );

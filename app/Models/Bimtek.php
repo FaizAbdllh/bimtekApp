@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +34,7 @@ class Bimtek extends Model
         'mode_pelaksanaan',
         'virtual_meeting_url',
         'invite_code',
+        'batas_waktu_pendaftaran',
         'anggaran_disetujui',
         'deskripsi_jadwal',
         'daftar_pemateri',
@@ -66,6 +68,7 @@ class Bimtek extends Model
         'has_sertifikat' => 'boolean',
         'syarat_tugas_wajib' => 'boolean',
         'file_surat_undangan_uploaded_at' => 'datetime',
+        'batas_waktu_pendaftaran' => 'datetime',
         'kepala_approved_at' => 'datetime',
         'ppk_approved_at' => 'datetime',
     ];
@@ -78,6 +81,30 @@ class Bimtek extends Model
         
         // ✅ PERBAIKAN: Mengarah ke Pintu Masuk / ActivationController yang benar
         return route('register.invite', ['code' => $this->invite_code]);
+    }
+
+    /**
+     * Determine whether public registration is currently open.
+     */
+    public function isRegistrationOpen(): bool
+    {
+        if ($this->status !== 'registrasi') {
+            return false;
+        }
+
+        if (empty($this->batas_waktu_pendaftaran)) {
+            return true;
+        }
+
+        $batas = $this->batas_waktu_pendaftaran instanceof Carbon
+            ? $this->batas_waktu_pendaftaran->copy()
+            : Carbon::parse($this->batas_waktu_pendaftaran);
+
+        if ($batas->format('H:i:s') === '00:00:00') {
+            $batas->endOfDay();
+        }
+
+        return ! now()->greaterThan($batas);
     }
 
     /**
@@ -191,14 +218,6 @@ class Bimtek extends Model
     }
 
     /**
-     * Cek apakah Bimtek sedang dalam fase registrasi/pendaftaran
-     */
-    public function isRegistrationOpen(): bool
-    {
-        return $this->status === 'registrasi';
-    }
-
-    /**
      * Cek apakah Bimtek sedang berjalan
      */
     public function isRunning(): bool
@@ -291,56 +310,73 @@ class Bimtek extends Model
     public function canCompletePreparation(): array
     {
         $errors = [];
-        
+
         // 1. Status saat ini wajib `registrasi`
-        if ($this->status !== 'registrasi') {$errors[] = 'Bimtek harus berada dalam fase Registrasi untuk dapat diselesaikan persiapannya.';
+        if ($this->status !== 'registrasi') {
+            $errors[] = 'Bimtek harus berada dalam fase Registrasi untuk dapat diselesaikan persiapannya.';
         }
 
         // 2. Minimal satu panitia masih terdaftar
-        if (!$this->panitia()->exists()) {$errors[] = 'Minimal satu orang panitia harus tetap terdaftar dalam kegiatan ini.';
+        if (! $this->panitia()->exists()) {
+            $errors[] = 'Minimal satu orang panitia harus tetap terdaftar dalam kegiatan ini.';
         }
 
         // 3 & 4. Validasi Data Peserta & Verifikasi Dokumen
-        $jumlahPeserta =$this->peserta()->count();
-        if ($jumlahPeserta === 0) {$errors[] = 'Belum ada peserta yang mendaftar. Kelas tidak dapat dilanjutkan ke tahap persiapan selesai tanpa peserta.';
+        // Vocabulary status: invited | pending | verified | rejected
+        $jumlahPeserta = $this->peserta()->count();
+        if ($jumlahPeserta === 0) {
+            $errors[] = 'Belum ada peserta yang mendaftar. Kelas tidak dapat dilanjutkan ke tahap persiapan selesai tanpa peserta.';
         }
 
         if ($this->butuh_verifikasi_dokumen) {
-            // Memastikan tidak ada peserta yang status verifikasinya masih menggantung ('menunggu'/'pending')
-            // (Silakan sesuaikan string 'menunggu' dengan default status di database Anda)
-            $pesertaMenggantung =$this->peserta()->wherePivotIn('status_verifikasi', ['menunggu', 'pending'])->exists();
-            if ($pesertaMenggantung) {$errors[] = 'Masih terdapat dokumen peserta yang belum diperiksa panitia. Loloskan atau tolak sisa pendaftar terlebih dahulu.';
+            // Belum mengunggah dokumen
+            $belumUnggah = $this->peserta()->wherePivot('status_verifikasi', 'invited')->count();
+            if ($belumUnggah > 0) {
+                $errors[] = "Terdapat {$belumUnggah} peserta yang belum mengunggah dokumen persyaratan. Hapus peserta tersebut atau tunggu hingga mereka mengunggah dokumen.";
             }
 
-            // Memastikan ada minimal 1 peserta yang lolos (kelas tidak kosong setelah disaring)
-            $pesertaLolos =$this->peserta()->wherePivotIn('status_verifikasi', ['verified', 'diverifikasi', 'disetujui'])->count();
-            if ($pesertaLolos === 0 && $jumlahPeserta > 0) {$errors[] = 'Tidak ada satupun peserta yang lolos verifikasi dokumen.';
+            // Sudah mengunggah, menunggu pemeriksaan panitia
+            $menungguPeriksa = $this->peserta()->wherePivot('status_verifikasi', 'pending')->count();
+            if ($menungguPeriksa > 0) {
+                $errors[] = "Masih terdapat {$menungguPeriksa} peserta dengan dokumen yang belum diperiksa panitia. Loloskan atau tolak terlebih dahulu.";
+            }
+
+            // Minimal satu peserta lolos
+            $pesertaLolos = $this->peserta()->wherePivot('status_verifikasi', 'verified')->count();
+            if ($pesertaLolos === 0 && $jumlahPeserta > 0) {
+                $errors[] = 'Tidak ada satupun peserta yang lolos verifikasi dokumen.';
             }
         }
 
         // 5. Jika fitur tugas aktif, tugas wajib sudah disiapkan
-        if ($this->has_tugas && !$this->tugas()->exists()) {$errors[] = 'Fitur tugas kelas diaktifkan, namun draf lembar tugas belum dibuat ke dalam sistem.';
+        if ($this->has_tugas && ! $this->tugas()->exists()) {
+            $errors[] = 'Fitur tugas kelas diaktifkan, namun draf lembar tugas belum dibuat ke dalam sistem.';
         }
 
-        // 6. Pemateri dan Materi sudah tersedia (Bisa disesuaikan jika opsional)
-        if (!$this->pemateris()->exists()) {$errors[] = 'Daftar narasumber/pemateri belum ditambahkan.';
+        // 6. Pemateri dan Materi sudah tersedia
+        if (! $this->pemateris()->exists()) {
+            $errors[] = 'Daftar narasumber/pemateri belum ditambahkan.';
         }
-        if (!$this->materis()->exists()) {$errors[] = 'Modul materi kegiatan belum diunggah.';
+        if (! $this->materis()->exists()) {
+            $errors[] = 'Modul materi kegiatan belum diunggah.';
         }
 
         // 7 & 10. Jadwal dan Data Aktual Lengkap
-        if (empty($this->tanggal_mulai_aktual) || empty($this->tanggal_selesai_aktual)) {$errors[] = 'Jadwal aktual pelaksanaan (tanggal mulai & selesai) wajib ditetapkan secara final sebelum pendaftaran ditutup.';
+        if (empty($this->tanggal_mulai_aktual) || empty($this->tanggal_selesai_aktual)) {
+            $errors[] = 'Jadwal aktual pelaksanaan (tanggal mulai & selesai) wajib ditetapkan secara final sebelum pendaftaran ditutup.';
         }
-        if (empty($this->lokasi_aktual) && in_array($this->mode_pelaksanaan, ['offline', 'hybrid'])) {$errors[] = 'Lokasi aktual pelaksanaan belum ditetapkan untuk kegiatan tatap muka.';
+        if (empty($this->lokasi_aktual) && in_array($this->mode_pelaksanaan, ['offline', 'hybrid'])) {
+            $errors[] = 'Lokasi aktual pelaksanaan belum ditetapkan untuk kegiatan tatap muka.';
         }
 
         // 8 & 9. Fasilitas/Logistik dan Persetujuan RT
-        if ($this->fasilitasLogistiks()->exists() && $this->status_rt !== 'telah_dipenuhi') {$errors[] = 'Terdapat permohonan fasilitas/logistik yang diajukan, namun belum disetujui atau dipenuhi oleh Koordinator RT.';
+        if ($this->fasilitasLogistiks()->exists() && $this->status_rt !== 'telah_dipenuhi') {
+            $errors[] = 'Terdapat permohonan fasilitas/logistik yang diajukan, namun belum disetujui atau dipenuhi oleh Koordinator RT.';
         }
 
         return [
-            'allowed' => empty($errors), 
-            'errors'  => $errors
+            'allowed' => empty($errors),
+            'errors'  => $errors,
         ];
     }
 

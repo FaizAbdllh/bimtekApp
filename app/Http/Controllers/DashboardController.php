@@ -148,13 +148,14 @@ class DashboardController extends Controller
     {
         return [
             'bimtekDiikuti' => $user->bimteksSebagaiPeserta()->count(),
-            'bimtekSelesai' => $user->bimteksSebagaiPeserta()->where('status', 'selesai')->count(),
+            'bimtekSelesai' => $user->bimteksSebagaiPeserta()
+                ->where('bimteks.status', 'selesai')
+                ->count(),
             'sertifikatDiperoleh' => $user->sertifikats()->count(),
-            // 5. Perbaikan Status Peserta Eksternal:
             // Peserta eksternal hanya terlibat saat fase registrasi, persiapan selesai, dan berlangsung
             'bimtekAktif' => $user->bimteksSebagaiPeserta()
-                ->whereIn('status', ['registrasi', 'persiapan_selesai', 'berlangsung'])
-                ->latest()
+                ->whereIn('bimteks.status', ['registrasi', 'persiapan_selesai', 'berlangsung'])
+                ->orderByDesc('bimteks.created_at')
                 ->take(5)
                 ->get(),
             'tugasMenunggu' => 0,

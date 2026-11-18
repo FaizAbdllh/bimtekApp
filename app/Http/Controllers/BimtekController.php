@@ -523,20 +523,34 @@ class BimtekController extends Controller
             return back()->with('error', 'User sudah terdaftar sebagai peserta di kelas ini.');
         }
 
-        // 3. Set Status Verifikasi & Eksekusi Relasi
+                // 3. Set Status Verifikasi & Eksekusi Relasi
+        // invited = belum mengunggah dokumen; verified = tidak butuh verifikasi dokumen
         $pivotData = [
-            'status_verifikasi' => $bimtek->butuh_verifikasi_dokumen ? 'pending' : 'verified',
+            'status_verifikasi' => $bimtek->butuh_verifikasi_dokumen ? 'invited' : 'verified',
+            'notified_at'       => now(),
         ];
 
         $bimtek->peserta()->attach($validated['user_id'], $pivotData);
-        $user = \App\Models\User::find($validated['user_id']); // Gunakan namespace eksplisit jika belum di-import
+        $user = \App\Models\User::find($validated['user_id']);
 
-        // 4. Logika Pengiriman Email Notifikasi Otomatis
+        // 4. Email notifikasi otomatis
         try {
-        
-            Mail::to($user->email)->send(new \App\Mail\PesertaAddedToBimtekMail($bimtek, $user, route('login')));
+            if ($bimtek->butuh_verifikasi_dokumen) {
+                Mail::to($user->email)->send(new \App\Mail\PesertaBimtekInvitedMail(
+                    $bimtek,
+                    $user,
+                    route('bimtek.verifikasi-dokumen.upload-form', $bimtek->id)
+                ));
+            } else {
+                Mail::to($user->email)->send(new \App\Mail\PesertaAddedToBimtekMail(
+                    $bimtek,
+                    $user,
+                    route('login')
+                ));
+            }
         } catch (\Exception $e) {
-            // Mencegah crash jika mail server lokal (Mailpit/SMTP) belum di-setup di file .env
+            // Jangan gagalkan proses jika mail server belum siap, tapi catat penyebabnya
+            \Illuminate\Support\Facades\Log::error('Gagal mengirim email peserta (addPeserta): '.$e->getMessage());
         }
 
         return back()->with('success', "{$user->name} berhasil didaftarkan sebagai peserta kegiatan.");

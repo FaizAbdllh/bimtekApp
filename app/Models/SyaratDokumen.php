@@ -2,14 +2,14 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUlids; // 💡 1. Import Trait ULID
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SyaratDokumen extends Model
 {
-    use HasUlids; // 💡 2. Aktifkan pembuat ID unik otomatis untuk kolom 'id'
+    use HasUuids;
 
     // Mengunci nama tabel fisik agar sinkron dengan MySQL Anda
     protected $table = 'syarat_dokumens';

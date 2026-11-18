@@ -155,4 +155,28 @@ class User extends Authenticatable
                 ->whereKey($bimtek->getKey())
                 ->exists();
     }
+        /**
+     * Peran kontekstual user pada sebuah Bimtek.
+     * Prioritas: PIC > Panitia > Peserta.
+     *
+     * @param  Bimtek|string|int  $bimtek  Model Bimtek atau ID-nya
+     * @return string|null  'pic' | 'panitia' | 'peserta' | null
+     */
+    public function getPeranKontekstual(Bimtek|string|int $bimtek): ?string
+    {
+        if (! $bimtek instanceof Bimtek) {
+            $bimtek = Bimtek::find($bimtek);
+        }
+
+        if (! $bimtek || ! $this->is_active) {
+            return null;
+        }
+
+        return match (true) {
+            $this->isPicDiBimtek($bimtek)     => 'pic',
+            $this->isPanitiaDiBimtek($bimtek) => 'panitia',
+            $this->isPesertaDiBimtek($bimtek) => 'peserta',
+            default                           => null,
+        };
+    }
 }

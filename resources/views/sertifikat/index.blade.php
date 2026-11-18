@@ -62,7 +62,7 @@
                         <span class="text-primary-300">|</span>
                         <span>Seluruh Modul Tugas Wajib Terkumpul</span>
                         <span class="text-primary-300">|</span>
-                        <span>Rata-rata Nilai Tugas Kelompok &ge; {{ $bimtek->syarat_tugas_persen ?? 80 }} Poin</span>
+                        <span>Rata-rata Nilai Tugas Kelompok &ge; {{ $bimtek->syarat_tugas_persen ?? 70 }} Poin</span>
                     @endif
                 </div>
             </div>
@@ -123,10 +123,10 @@
                             </div>
                             <div class="flex items-center space-x-3 shrink-0">
                                 {{-- REFAKTORISASI: Kestabilan ID parameter rute preview & download --}}
-                                <a href="{{ route('bimtek.sertifikat.preview', [$bimtek->id, $userSertifikat->id]) }}" target="_blank" rel="noopener" class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                                <a href="{{ route('bimtek.sertifikat.preview', [$bimtek->id, $userSertifikat->user_id]) }}" target="_blank" rel="noopener" class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                                     Pratinjau
                                 </a>
-                                <a href="{{ route('bimtek.sertifikat.download', [$bimtek->id, $userSertifikat->id]) }}" class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white rounded-lg text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                                <a href="{{ route('bimtek.sertifikat.download', [$bimtek->id, $userSertifikat->user_id]) }}" class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white rounded-lg text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                                     Unduh Dokumen
                                 </a>
                             </div>

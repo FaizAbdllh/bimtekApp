@@ -243,7 +243,7 @@
                                 {{-- Pesan dari controller --}}
                                 @if(session('error'))
                                     <div class="mb-4 rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-800">
-                                        <strong class="font-semibold"><i class="fas fa-exclamation-circle mr-1"></i> Transisi Ditolak:</strong> {!! session('error') !!}
+                                        <strong class="font-semibold"><i class="fas fa-exclamation-circle mr-1"></i> Transisi Ditolak:</strong> {{ session('error') }}
                                     </div>
                                 @endif
 
@@ -891,8 +891,8 @@
                 <select name="fungsi_panitia" class="{{ $input }}" required>
                     <option value="">Pilih fungsi</option>
                     <option value="Ketua Pelaksana">Ketua Pelaksana</option>
-                    <option value="Sekretaris Pokja">Sekretaris Pokja</option>
-                    <option value="Bendahara Pengeluaran">Bendahara Pengeluaran</option>
+                    <option value="Sekretaris">Sekretaris</option>
+                    <option value="Bendahara">Bendahara</option>
                     <option value="Anggota Tim Administrasi">Anggota Tim Administrasi</option>
                     <option value="Anggota Tim Teknis Lapangan">Anggota Tim Teknis Lapangan</option>
                 </select>

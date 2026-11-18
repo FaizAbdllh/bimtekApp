@@ -92,6 +92,7 @@ class SertifikatController extends Controller
         $generatedCount = 0;
         $skippedCount = 0;
         $nextSequence = $this->getMaxSequenceForPeriod($bimtek, $tanggalTerbit);
+        $eligibilityData = $this->getEligibilityData($bimtek);
 
         foreach ($validated['peserta_ids'] as $pesertaId) {
             // Check if sertifikat already exists
@@ -108,6 +109,13 @@ class SertifikatController extends Controller
             // Check if peserta is part of this bimtek
             $isPesertaBimtek = $bimtek->peserta()->where('users.id', $pesertaId)->exists();
             if (! $isPesertaBimtek) {
+                $skippedCount++;
+
+                continue;
+            }
+
+            $eligibility = $eligibilityData[$pesertaId] ?? null;
+            if (! $eligibility || ! $eligibility['eligible']) {
                 $skippedCount++;
 
                 continue;
@@ -157,7 +165,7 @@ class SertifikatController extends Controller
 
         $message = "Berhasil generate {$generatedCount} sertifikat.";
         if ($skippedCount > 0) {
-            $message .= " {$skippedCount} peserta dilewati (sudah punya sertifikat).";
+            $message .= " {$skippedCount} peserta dilewati karena sudah memiliki sertifikat atau belum memenuhi syarat.";
         }
 
         return redirect()
@@ -249,14 +257,14 @@ class SertifikatController extends Controller
     /**
      * Delete sertifikat.
      */
-    public function destroy(Bimtek $bimtek, Sertifikat $sertifikat): RedirectResponse
+    public function destroy(Bimtek $bimtek, User $user): RedirectResponse
     {
         $this->ensureHasSertifikat($bimtek);
         $this->authorizeManage($bimtek);
 
-        if ($sertifikat->bimtek_id !== $bimtek->id) {
-            abort(404);
-        }
+        $sertifikat = Sertifikat::where('bimtek_id', $bimtek->id)
+            ->where('user_id', $user->id)
+            ->firstOrFail();
 
         // Delete file
         if ($sertifikat->file_path) {
@@ -277,7 +285,7 @@ class SertifikatController extends Controller
     {
         $data = [];
         $syaratKehadiran = $bimtek->syarat_kehadiran_persen ?? 80;
-        $syaratTugas = $bimtek->syarat_tugas_persen ?? 80;
+        $syaratTugas = $bimtek->syarat_tugas_persen ?? 70;
         $syaratTugasWajib = $bimtek->syarat_tugas_wajib ?? false;
 
         $totalSesi = $bimtek->sesiAbsensis->count();

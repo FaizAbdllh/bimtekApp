@@ -83,7 +83,7 @@
             </div>
 
             {{-- Deteksi Fleksibel Penyematan Lampiran Berkas PDF Surat Undangan Kedinasan Pokja --}}
-            @if($bimtek->file_surat_final_path || $bimtek->file_surat_draft_path)
+            @if($bimtek->file_surat_undangan_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($bimtek->file_surat_undangan_path))
                 <div class="alert-success">
                     <strong>📎 Surat Undangan Resmi Terlampir:</strong><br>
                     <span style="display: block; margin-top: 2px; font-weight: 500; line-height: 1.4;">Arsip surat panggilan undangan resmi instansi telah disematkan otomatis pada lampiran surat elektronik ini dalam format PDF asli.</span>

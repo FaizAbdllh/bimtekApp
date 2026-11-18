@@ -77,7 +77,12 @@ class UserController extends Controller
      */
     public function show(User $user): View
     {
-        $user->load(['role', 'bimteks']);
+        $user->load([
+            'role',
+            'bimteksSebagaiPic',
+            'bimteksSebagaiPanitia',
+            'bimteksSebagaiPeserta',
+        ]);
 
         return view('admin.users.show', compact('user'));
     }

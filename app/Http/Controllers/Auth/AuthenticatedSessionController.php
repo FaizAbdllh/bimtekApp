@@ -43,7 +43,7 @@ class AuthenticatedSessionController extends Controller
         if ($inviteCode) {
             $bimtek = Bimtek::where('invite_code', $inviteCode)->first();
 
-            if ($bimtek && $bimtek->status === 'registrasi') {
+            if ($bimtek && $bimtek->isRegistrationOpen()) {
                 $user = Auth::user();
 
                 $isParticipant = DB::table('bimtek_pesertas')

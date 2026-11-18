@@ -114,7 +114,11 @@
                                     {{-- Kolom Lencana Level Kewenangan (Refaktorisasi Style Lencana) --}}
                                     <td class="px-6 py-4 text-center whitespace-nowrap align-middle">
                                         <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold
-                                            @stylePeran($user->role?->nama_peran)">
+                                            {{ match ($user->role?->nama_peran) {
+                                                'Admin IT', 'Kepala', 'PPK'                 => 'bg-primary-100 text-primary-800',
+                                                'Koordinator RT', 'Pegawai Internal'        => 'bg-secondary-100 text-secondary-800',
+                                                default                                     => 'bg-gray-100 text-gray-800',
+                                            } }}">
                                             {{ $user->role?->nama_peran ?? 'Anggota Luar' }}
                                         </span>
                                     </td>
@@ -184,24 +188,3 @@
         </div>
     </div>
 </x-app-layout>
-
-{{-- REFAKTORISASI BLADE DIRECTIVES STYLING MACRO: Memangkas wall of text markup switch --}}
-{{-- Catatan: pastikan directive @stylePeran (jika didefinisikan di AppServiceProvider) memakai palet yang sama dengan fungsi di bawah --}}
-@php
-function getStylePeran($namaPeran) {
-    switch($namaPeran) {
-        case 'Admin IT':
-            return 'bg-primary-100 text-primary-800';
-        case 'Kepala':
-            return 'bg-primary-100 text-primary-800';
-        case 'PPK':
-            return 'bg-primary-100 text-primary-800';
-        case 'Koordinator RT':
-            return 'bg-secondary-100 text-secondary-800';
-        case 'Pegawai Internal':
-            return 'bg-secondary-100 text-secondary-800';
-        default:
-            return 'bg-gray-100 text-gray-800';
-    }
-}
-@endphp

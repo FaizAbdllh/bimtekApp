@@ -76,7 +76,7 @@
             <p style="font-size: 13px; color: #334155;">Silakan masuk ke dalam platform sistem untuk meninjau rincian jadwal berkala harian sesi, mengunduh lembar modul materi ajar, serta menyelesaikan instruksi pengumpulan tugas kerja mandiri:</p>
 
             {{-- Deteksi Fleksibel Penyematan Lampiran Surat Undangan Kedinasan --}}
-            @if($bimtek->file_surat_final_path || $bimtek->file_surat_draft_path)
+            @if($bimtek->file_surat_undangan_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($bimtek->file_surat_undangan_path))
                 <div class="attachment-box">
                     <strong>📎 Dokumen Surat Undangan Terlampir:</strong><br>
                     <span style="font-weight: 500; margin-top: 2px; display: block; line-height: 1.4;">Surat undangan kedinasan resmi untuk permohonan dispensasi kegiatan Anda telah disematkan otomatis pada lampiran surel ini dalam format dokumen PDF.</span>
