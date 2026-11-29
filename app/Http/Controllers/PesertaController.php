@@ -38,14 +38,15 @@ class PesertaController extends Controller
                 [$bimtek->pic_user_id]
             );
 
-            // 💡 Ambil ID untuk role Peserta Eksternal
-            $pesertaRole = Role::where('nama_peran', 'Peserta Eksternal')->first();
+            $roleName = $bimtek->isInternal() ? 'Pegawai Internal' : 'Peserta Eksternal';
+            $pesertaRole = Role::where('nama_peran', $roleName)->first();
 
             $availableUsers = User::whereNotIn('id', $assignedUserIds)
-                ->when($pesertaRole, function ($query) use ($pesertaRole) {
-                    // Pastikan hanya role Peserta Eksternal yang muncul di daftar pilihan
-                    return $query->where('role_id', $pesertaRole->id);
-                })
+                ->when(
+                    $pesertaRole,
+                    fn ($query) => $query->where('role_id', $pesertaRole->id),
+                    fn ($query) => $query->whereRaw('1 = 0')
+                )
                 ->orderBy('name')
                 ->get();
         }
@@ -68,6 +69,10 @@ class PesertaController extends Controller
     {
         $this->authorizeManage($bimtek);
 
+        if (! in_array($bimtek->status, ['persiapan', 'registrasi'])) {
+            return back()->with('error', 'Peserta hanya dapat ditambahkan selama fase Persiapan atau Registrasi.');
+        }
+
         $validated = $request->validate([
             'user_ids' => 'required|array|min:1',
             'user_ids.*' => 'exists:users,id',
@@ -77,7 +82,21 @@ class PesertaController extends Controller
         ]);
 
         $addedCount = 0;
-        $skippedCount = 0;
+        $skipped = 0;
+        $users = User::whereIn('id', $validated['user_ids'])->get()->keyBy('id');
+
+        foreach ($validated['user_ids'] as $userId) {
+            $user = $users->get($userId);
+            $isValidParticipant = $bimtek->isInternal()
+                ? $user?->isPegawaiInternal()
+                : $user?->isPesertaEksternal();
+
+            if (! $isValidParticipant) {
+                $expectedRole = $bimtek->isInternal() ? 'Pegawai Internal' : 'Peserta Eksternal';
+
+                return back()->with('error', "Kegiatan {$bimtek->jenis_kegiatan} hanya dapat diikuti oleh akun dengan role {$expectedRole}.");
+            }
+        }
 
         foreach ($validated['user_ids'] as $userId) {
             $isRegistered = $bimtek->peserta()->where('user_id', $userId)->exists() 
@@ -85,7 +104,7 @@ class PesertaController extends Controller
                 || $bimtek->pic_user_id === $userId;
 
             if ($isRegistered) {
-                $skippedCount++;
+                $skipped++;
                 continue;
             }
 
@@ -125,8 +144,8 @@ class PesertaController extends Controller
         }
 
         $message = "Berhasil menambahkan {$addedCount} peserta.";
-        if ($skippedCount > 0) {
-            $message .= " {$skippedCount} user dilewati (sudah terdaftar).";
+        if ($skipped > 0) {
+            $message .= " {$skipped} user dilewati (sudah terdaftar).";
         }
 
         return redirect()
@@ -140,6 +159,14 @@ class PesertaController extends Controller
     public function storeNew(Request $request, Bimtek $bimtek): RedirectResponse
     {
         $this->authorizeManage($bimtek);
+
+        if (! $bimtek->isEksternal()) {
+            return back()->with('error', 'Akun peserta baru hanya dapat dibuat untuk kegiatan eksternal. Kegiatan internal menggunakan akun Pegawai Internal yang sudah tersedia.');
+        }
+
+        if (! in_array($bimtek->status, ['persiapan', 'registrasi'])) {
+            return back()->with('error', 'Peserta hanya dapat ditambahkan selama fase Persiapan atau Registrasi.');
+        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -203,6 +230,14 @@ class PesertaController extends Controller
     {
         $this->authorizeManage($bimtek);
 
+        if (! $bimtek->isEksternal()) {
+            return back()->with('error', 'Import peserta eksternal hanya tersedia untuk kegiatan eksternal.');
+        }
+
+        if (! in_array($bimtek->status, ['persiapan', 'registrasi'])) {
+            return back()->with('error', 'Peserta hanya dapat ditambahkan selama fase Persiapan atau Registrasi.');
+        }
+
         $request->validate([
             'file' => 'required|mimes:csv,txt|max:2048',
         ]);
@@ -211,7 +246,7 @@ class PesertaController extends Controller
 
         $addedCount = 0;
         $createdCount = 0;
-        $skippedCount = 0;
+        $skipped = 0;
         $errorCount = 0;
         $errors = [];
         $newUsers = [];
@@ -225,6 +260,7 @@ class PesertaController extends Controller
         }
 
         $header = null;
+        $lineNumber = 1;
         $firstLine = fgets($handle);
         rewind($handle);
         
@@ -240,9 +276,11 @@ class PesertaController extends Controller
                     $h = trim($h);
                     return strtolower(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $h));
                 }, $row);
+                $lineNumber++;
                 continue;
             }
 
+            $currentLine = $lineNumber++;
             $data = [];
             foreach ($header as $index => $columnName) {
                 $data[$columnName] = isset($row[$index]) ? trim($row[$index]) : '';
@@ -259,15 +297,19 @@ class PesertaController extends Controller
 
             if (empty($name) || empty($email)) {
                 $errorCount++;
-                $barisKe = $addedCount + $skippedCount + $errorCount;
-                $errors[] = "Baris {$barisKe}: Nama dan Email wajib diisi.";
+                $errors[] = "Baris {$currentLine}: Nama dan Email wajib diisi.";
                 continue;
             }
 
             if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $errorCount++;
-                $barisKe = $addedCount + $skippedCount + $errorCount;
-                $errors[] = "Baris {$barisKe}: Format email '{$email}' tidak valid.";
+                $errors[] = "Baris {$currentLine}: Format email '{$email}' tidak valid.";
+                continue;
+            }
+
+            if (! empty($nip) && preg_match('/^\d+([.,]\d+)?E\+\d+$/i', $nip)) {
+                $errorCount++;
+                $errors[] = "Baris {$currentLine}: Format NIP '{$nip}' tidak valid. Simpan kolom NIP sebagai teks agar 18 digit tidak berubah.";
                 continue;
             }
 
@@ -278,8 +320,7 @@ class PesertaController extends Controller
             if (! $user) {
                 if (! empty($nip) && User::where('nip', $nip)->exists()) {
                     $errorCount++;
-                    $barisKe = $addedCount + $skippedCount + $errorCount;
-                    $errors[] = "Baris {$barisKe}: NIP '{$nip}' sudah terdaftar.";
+                    $errors[] = "Baris {$currentLine}: NIP '{$nip}' sudah terdaftar.";
                     continue;
                 }
 
@@ -299,7 +340,7 @@ class PesertaController extends Controller
             }
 
             if ($bimtek->peserta()->where('user_id', $user->id)->exists()) {
-                $skippedCount++;
+                $skipped++;
                 continue;
             }
 
@@ -347,6 +388,9 @@ class PesertaController extends Controller
         $message = "Import selesai. {$addedCount} peserta ditambahkan ke bimtek.";
         if ($createdCount > 0) {
             $message .= " {$createdCount} akun baru dibuat.";
+        }
+        if ($skipped > 0) {
+            $message .= " {$skipped} peserta dilewati karena sudah terdaftar.";
         }
 
         return redirect()
@@ -417,6 +461,17 @@ class PesertaController extends Controller
 
         if ($validated['peran'] === 'panitia' && ! $user->isPegawaiInternal()) {
             return redirect()->route('bimtek.peserta.index', $bimtek->id)->with('error', 'Hanya user dengan role Pegawai Internal yang dapat diubah menjadi panitia.');
+        }
+
+        $validPesertaRole = $bimtek->isInternal()
+            ? $user->isPegawaiInternal()
+            : $user->isPesertaEksternal();
+        if ($validated['peran'] === 'peserta' && ! $validPesertaRole) {
+            $expectedRole = $bimtek->isInternal() ? 'Pegawai Internal' : 'Peserta Eksternal';
+
+            return redirect()
+                ->route('bimtek.peserta.index', $bimtek->id)
+                ->with('error', "Kegiatan {$bimtek->jenis_kegiatan} hanya dapat memiliki peserta dengan role {$expectedRole}.");
         }
 
         $isPeserta = $bimtek->peserta()->where('user_id', $user->id)->exists();
@@ -499,7 +554,9 @@ class PesertaController extends Controller
     private function canManage(Bimtek $bimtek): bool
     {
         $user = Auth::user();
-        return $bimtek->pic_user_id === $user->id || $bimtek->panitia()->where('user_id', $user->id)->exists();
+
+        return ! $bimtek->isLocked()
+            && ($bimtek->pic_user_id === $user->id || $bimtek->panitia()->where('user_id', $user->id)->exists());
     }
 
     private function authorizeAccess(Bimtek $bimtek): void
@@ -524,6 +581,10 @@ class PesertaController extends Controller
 
     private function authorizeManage(Bimtek $bimtek): void
     {
+        if ($bimtek->isLocked()) {
+            abort(403, 'Daftar peserta tidak dapat diubah karena Bimtek telah dikunci.');
+        }
+
         if (! $this->canManage($bimtek)) {
             abort(403, 'Akses ditolak. Anda bukan pengelola kelas ini.');
         }
