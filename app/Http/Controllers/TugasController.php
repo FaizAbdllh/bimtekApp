@@ -28,6 +28,7 @@ class TugasController extends Controller
         }]);
 
         $canManage = $this->canManage($bimtek);
+        $canModify = $this->canModify($bimtek);
         $isPeserta = $this->isPeserta($bimtek);
         $user = Auth::user();
 
@@ -52,7 +53,7 @@ class TugasController extends Controller
                 ->keyBy('tugas_id');
         }
 
-        return view('tugas.index', compact('bimtek', 'canManage', 'isPeserta', 'userSubmissions', 'isVerified'));
+        return view('tugas.index', compact('bimtek', 'canManage', 'canModify', 'isPeserta', 'userSubmissions', 'isVerified'));
     }
 
     /**
@@ -116,6 +117,7 @@ class TugasController extends Controller
         $this->ensureTugasOwnership($bimtek, $tugas);
 
         $canManage = $this->canManage($bimtek);
+        $canModify = $this->canModify($bimtek);
         $isPeserta = $this->isPeserta($bimtek);
         $user = Auth::user();
 
@@ -131,7 +133,7 @@ class TugasController extends Controller
         // Get all peserta for this bimtek (for checking who hasn't submitted)
         $peserta = $bimtek->peserta;
 
-        return view('tugas.show', compact('bimtek', 'tugas', 'canManage', 'isPeserta', 'userSubmission', 'peserta'));
+        return view('tugas.show', compact('bimtek', 'tugas', 'canManage', 'canModify', 'isPeserta', 'userSubmission', 'peserta'));
     }
 
     /**
@@ -484,6 +486,10 @@ class TugasController extends Controller
     {
         $user = Auth::user();
 
+        if ($bimtek->isLocked()) {
+            abort(403, 'Tugas tidak dapat diubah karena Bimtek telah dikunci.');
+        }
+
         // Only PIC or Panitia can manage tugas
         $isPic = $bimtek->pic_user_id === $user->id;
         $isPanitia = $bimtek->panitia()->where('users.id', $user->id)->exists();
@@ -504,6 +510,14 @@ class TugasController extends Controller
         $isPanitia = $bimtek->panitia()->where('users.id', $user->id)->exists();
 
         return $isPic || $isPanitia;
+    }
+
+    /**
+     * Check if user can modify tugas (for view); false once the bimtek is locked.
+     */
+    protected function canModify(Bimtek $bimtek): bool
+    {
+        return ! $bimtek->isLocked() && $this->canManage($bimtek);
     }
 
     /**

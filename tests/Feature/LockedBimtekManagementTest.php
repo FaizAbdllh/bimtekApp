@@ -51,6 +51,46 @@ class LockedBimtekManagementTest extends TestCase
     }
 
     #[Test]
+    public function completed_bimtek_blocks_task_and_attendance_management(): void
+    {
+        $role = Role::create(['nama_peran' => 'Pegawai Internal']);
+        $pic = User::factory()->create(['role_id' => $role->id]);
+        $bimtek = Bimtek::factory()->create([
+            'pic_user_id' => $pic->id,
+            'status' => 'selesai',
+            'has_tugas' => true,
+        ]);
+
+        $this->actingAs($pic)
+            ->get(route('bimtek.tugas.create', $bimtek))
+            ->assertForbidden();
+
+        $this->post(route('bimtek.tugas.store', $bimtek), [
+            'judul' => 'Tugas baru',
+            'deadline' => now()->addDay()->toDateTimeString(),
+        ])->assertForbidden();
+
+        $this->get(route('bimtek.absensi.create', $bimtek))
+            ->assertForbidden();
+
+        $this->post(route('bimtek.absensi.store', $bimtek), [
+            'nama_sesi' => 'Sesi baru',
+            'status' => 'ditutup',
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('sesi_absensis', 0);
+
+        $this->get(route('bimtek.tugas.index', $bimtek))
+            ->assertOk()
+            ->assertDontSee('Buat Tugas Baru');
+
+        $this->get(route('bimtek.absensi.index', $bimtek))
+            ->assertOk()
+            ->assertSee('Rekapitulasi Kehadiran')
+            ->assertDontSee('Buat Sesi Absensi');
+    }
+
+    #[Test]
     public function cancelled_external_bimtek_cannot_generate_invitation_link(): void
     {
         $role = Role::create(['nama_peran' => 'Pegawai Internal']);

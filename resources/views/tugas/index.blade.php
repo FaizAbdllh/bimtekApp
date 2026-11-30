@@ -15,7 +15,7 @@
                    Kembali ke Kelas
                 </a>
 
-                @if($canManage)
+                @if($canModify)
                     <a href="{{ route('bimtek.tugas.create', $bimtek->id) }}"
                        class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 hover:bg-primary-800 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                         Buat Tugas Baru
@@ -138,7 +138,7 @@
                                                     Buka
                                                 </a>
 
-                                                @if($canManage)
+                                                @if($canModify)
                                                     <a href="{{ route('bimtek.tugas.edit', [$bimtek->id, $tugas->id]) }}"
                                                        class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 hover:bg-primary-800 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                                                         Koreksi
@@ -166,7 +166,7 @@
                             Modul penilaian atau tugas pengayaan belum diterbitkan oleh instruktur pengajar kelas.
                         </p>
 
-                        @if($canManage)
+                        @if($canModify)
                             <a href="{{ route('bimtek.tugas.create', $bimtek->id) }}"
                                class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 hover:bg-primary-800 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                                 Rilis Tugas Pertama

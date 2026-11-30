@@ -29,6 +29,7 @@ class AbsensiController extends Controller
         ]);
 
         $canManage = $this->canManage($bimtek);
+        $canModify = $this->canModify($bimtek);
         $isPeserta = $this->isPeserta($bimtek);
         $user = Auth::user();
 
@@ -54,7 +55,7 @@ class AbsensiController extends Controller
         $totalSesi = $bimtek->sesiAbsensis->count();
         $totalPeserta = $bimtek->peserta->count();
 
-        return view('absensi.index', compact('bimtek', 'canManage', 'isPeserta', 'userAttendances', 'totalSesi', 'totalPeserta', 'isVerified'));
+        return view('absensi.index', compact('bimtek', 'canManage', 'canModify', 'isPeserta', 'userAttendances', 'totalSesi', 'totalPeserta', 'isVerified'));
     }
 
     /**
@@ -109,6 +110,7 @@ class AbsensiController extends Controller
         $bimtek->load('peserta');
 
         $canManage = $this->canManage($bimtek);
+        $canModify = $this->canModify($bimtek);
         $isPeserta = $this->isPeserta($bimtek);
         $user = Auth::user();
 
@@ -120,7 +122,7 @@ class AbsensiController extends Controller
         
         $totalPeserta = $bimtek->peserta->count();
 
-        return view('absensi.show', compact('bimtek', 'sesi', 'canManage', 'isPeserta', 'hasAttended', 'notAttendedPeserta', 'totalPeserta'));
+        return view('absensi.show', compact('bimtek', 'sesi', 'canManage', 'canModify', 'isPeserta', 'hasAttended', 'notAttendedPeserta', 'totalPeserta'));
     }
 
     /**
@@ -529,6 +531,11 @@ class AbsensiController extends Controller
         return $isPic || $isPanitia;
     }
 
+    private function canModify(Bimtek $bimtek): bool
+    {
+        return ! $bimtek->isLocked() && $this->canManage($bimtek);
+    }
+
     private function isPeserta(Bimtek $bimtek): bool
     {
         return $bimtek->peserta()->where('user_id', Auth::id())->exists();
@@ -555,6 +562,10 @@ class AbsensiController extends Controller
     private function authorizeManage(Bimtek $bimtek): void
     {
         $this->ensureAttendanceAvailable($bimtek);
+
+        if ($bimtek->isLocked()) {
+            abort(403, 'Sesi absensi tidak dapat diubah karena Bimtek telah dikunci.');
+        }
 
         if (! $this->canManage($bimtek)) {
             abort(403, 'Wewenang terbatas! Hanya PIC atau Panitia Pokja yang dapat mengelola lembar absensi.');

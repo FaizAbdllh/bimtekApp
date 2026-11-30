@@ -203,7 +203,7 @@
                                     @forelse($eligibilityData as $pesertaId => $data)
                                         <tr class="hover:bg-gray-100 transition-colors">
                                             <td class="px-6 py-4 text-center align-middle">
-                                                @if($data['eligible'] && !$data['has_sertifikat'])
+                                                @if($data['eligible'] && !$data['has_sertifikat'] && $canModify)
                                                     <input type="checkbox" name="peserta_ids[]" value="{{ $pesertaId }}" class="peserta-checkbox rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 cursor-pointer">
                                                 @else
                                                     <input type="checkbox" disabled class="rounded border-gray-200 text-gray-300 bg-gray-50 cursor-not-allowed">
@@ -275,15 +275,13 @@
                                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                                                             </svg>
                                                         </a>
-                                                        <form action="{{ route('bimtek.sertifikat.destroy', [$bimtek->id, $data['sertifikat']->user_id ?? $data['sertifikat']]) }}" method="POST" class="inline" onsubmit="return confirm('PERINGATAN: Apakah Anda yakin ingin membatalkan dan menghapus lembar sertifikat resmi peserta ini?')">
-                                                            @csrf
-                                                            @method('DELETE')
-                                                            <button type="submit" class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Hapus Lembar">
-                                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                                                </svg>
-                                                            </button>
-                                                        </form>
+                                                        @if($canModify)
+                                                        <button type="submit" form="hapus-sertifikat-{{ $data['sertifikat']->user_id ?? $data['sertifikat'] }}" formnovalidate onclick="return confirm('PERINGATAN: Apakah Anda yakin ingin membatalkan dan menghapus lembar sertifikat resmi peserta ini?')" class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Hapus Lembar">
+                                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                            </svg>
+                                                        </button>
+                                                        @endif
                                                     </div>
                                                 @else
                                                     <span class="text-sm text-gray-500">Belum Diproses</span>
@@ -305,6 +303,7 @@
                         </div>
 
                         {{-- Panel Aksi Bawah Eksekusi Massal --}}
+                        @if($canModify)
                         <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                             <p class="text-sm text-gray-500">Beri centang pada kolom peserta untuk memicu fungsi cetak file.</p>
                             <button type="submit" class="inline-flex items-center justify-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed" id="generate-btn" disabled>
@@ -314,7 +313,24 @@
                                 Terbitkan Sertifikat Seleksi
                             </button>
                         </div>
+                        @else
+                        <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
+                            <p class="text-sm text-gray-500">Penerbitan dan penghapusan sertifikat dikunci karena kegiatan telah selesai atau dibatalkan.</p>
+                        </div>
+                        @endif
                     </form>
+
+                    {{-- Form hapus ditaruh di luar form generate (form bersarang tidak valid); dipicu lewat atribut form pada tombol --}}
+                    @if($canModify)
+                        @foreach($eligibilityData as $data)
+                            @if($data['has_sertifikat'])
+                                <form id="hapus-sertifikat-{{ $data['sertifikat']->user_id ?? $data['sertifikat'] }}" action="{{ route('bimtek.sertifikat.destroy', [$bimtek->id, $data['sertifikat']->user_id ?? $data['sertifikat']]) }}" method="POST" class="hidden">
+                                    @csrf
+                                    @method('DELETE')
+                                </form>
+                            @endif
+                        @endforeach
+                    @endif
                 </div>
             @endif
             

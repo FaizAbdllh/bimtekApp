@@ -88,7 +88,7 @@ class SertifikatTemplateService
 
         $nama = strtoupper($peserta->name);
         $nip = $peserta->nip ?? '-';
-        $instansi = $peserta->instansi ?? '-';
+        $instansi = e($peserta->asal_instansi ?: '-');
         $judul = $bimtek->judul_final;
         $tglMulai = $bimtek->tanggal_mulai_aktual?->locale('id')->translatedFormat('d F Y') ?? '-';
         $tglSelesai = $bimtek->tanggal_selesai_aktual?->locale('id')->translatedFormat('d F Y') ?? '-';

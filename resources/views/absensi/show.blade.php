@@ -56,7 +56,7 @@
                     Kembali
                 </a>
 
-                @if($canManage)
+                @if($canModify)
                     {{-- TOMBOL BARU: Munculkan Layar QR Code jika mode bukan online murni --}}
                     @if($bimtek->mode_pelaksanaan !== 'online')
                         <a href="{{ route('bimtek.absensi.qr', [$bimtek->id, $sesi->id]) }}"
@@ -145,7 +145,7 @@
                                             </th>
                                         @endif
 
-                                        @if($canManage)
+                                        @if($canModify)
                                             <th class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500 pr-6 w-24">
                                                 Aksi
                                             </th>
@@ -192,7 +192,7 @@
                                                 </td>
                                             @endif
 
-                                            @if($canManage)
+                                            @if($canModify)
                                                 <td class="px-6 py-4 text-right pr-6 align-middle whitespace-nowrap">
                                                     <form action="{{ route('bimtek.absensi.delete-record', [$bimtek->id, $sesi->id, $absensi->user_id]) }}"
                                                         method="POST"
@@ -230,7 +230,7 @@
 
             {{-- Kanan: Panel Informasi & Statistik Sesi --}}
             <div class="space-y-6">
-                @if($canManage)
+                @if($canModify)
                     <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 p-6">
                         <h3 class="text-lg font-bold text-gray-800 mb-2">Tambah Kehadiran Manual</h3>
                         <p class="mb-4 text-sm text-gray-500">Pilih peserta yang belum tercatat hadir pada sesi ini.</p>
@@ -348,7 +348,7 @@
                     </div>
                 </div>
 
-                @if($canManage)
+                @if($canModify)
                     <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-red-100 p-6">
                         <h3 class="text-base font-bold text-red-600 mb-2">
                             Zona Berbahaya

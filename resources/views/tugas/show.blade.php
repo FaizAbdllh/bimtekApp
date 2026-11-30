@@ -37,7 +37,7 @@
                         </svg>
                         Daftar Tugas
                     </a>
-                    @if($canManage)
+                    @if($canModify)
                         {{-- REFAKTORISASI: Kestabilan ID rute ubah/edit tugas --}}
                         <a href="{{ route('bimtek.tugas.edit', [$bimtek->id, $tugas->id]) }}" class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -138,7 +138,7 @@
                                                 <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Waktu Kirim</th>
                                                 <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Dokumen Hasil</th>
                                                 <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Skor Evaluasi</th>
-                                                <th class="px-6 py-3 text-right pr-6 w-32 text-xs font-semibold uppercase tracking-wider text-gray-500">Aksi</th>
+                                                <th class="px-6 py-3 text-right pr-6 w-32 text-xs font-semibold uppercase tracking-wider text-gray-500">@if($canModify)Aksi @endif</th>
                                             </tr>
                                         </thead>
                                         <tbody class="divide-y divide-gray-200 text-gray-700">
@@ -180,11 +180,13 @@
                                                         @endif
                                                     </td>
                                                     <td class="px-6 py-4 text-right pr-6 whitespace-nowrap align-middle">
+                                                        @if($canModify)
                                                         <button type="button"
                                                                 onclick="openGradeModal('{{ $pengumpulan->user_id }}', '{{ addslashes($pengumpulan->user->name ?? '-') }}', '{{ $pengumpulan->nilai ?? '' }}', '{{ addslashes($pengumpulan->feedback ?? '') }}')"
                                                                 class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                                                             {{ $pengumpulan->nilai !== null ? 'Koreksi' : 'Beri Nilai' }}
                                                         </button>
+                                                        @endif
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -381,7 +383,7 @@
     </div>
 
     {{-- MODUL MODAL PENILAIAN MANUAL --}}
-    @if($canManage)
+    @if($canModify)
         <div id="grade-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4 py-6 text-center sm:p-0">
                 <div id="grade-modal-overlay" class="fixed inset-0 bg-gray-900/60"></div>

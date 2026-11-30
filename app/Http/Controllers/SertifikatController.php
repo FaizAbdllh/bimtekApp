@@ -35,6 +35,7 @@ class SertifikatController extends Controller
         ]);
 
         $canManage = $this->canManage($bimtek);
+        $canModify = ! $bimtek->isLocked() && $canManage;
         $isPeserta = $this->isPeserta($bimtek);
         $user = Auth::user();
 
@@ -62,6 +63,7 @@ class SertifikatController extends Controller
         return view('sertifikat.index', compact(
             'bimtek',
             'canManage',
+            'canModify',
             'isPeserta',
             'eligibilityData',
             'userSertifikat',
@@ -269,7 +271,10 @@ class SertifikatController extends Controller
             Storage::disk('public')->delete($sertifikat->file_path);
         }
 
-        $sertifikat->delete();
+        // Tabel memakai composite key, jadi hapus lewat kedua kolom kuncinya (Model::delete() memakai kolom id)
+        Sertifikat::where('bimtek_id', $bimtek->id)
+            ->where('user_id', $user->id)
+            ->delete();
 
         return redirect()
             ->route('bimtek.sertifikat.index', $bimtek)
@@ -412,7 +417,7 @@ class SertifikatController extends Controller
         $replacements = [
             '{PESERTA}' => strtoupper($peserta->name),
             '{NIP}' => $peserta->nip ?? '-',
-            '{INSTANSI}' => $peserta->instansi ?? '-',
+            '{INSTANSI}' => $peserta->asal_instansi ?: '-',
             '{NOMOR}' => $nomorSertifikat,
             '{JUDUL}' => $bimtek->judul_final,
             '{MULAI}' => $bimtek->tanggal_mulai_aktual?->translatedFormat('d F Y') ?? '-',
@@ -472,6 +477,10 @@ class SertifikatController extends Controller
      */
     private function authorizeManage(Bimtek $bimtek): void
     {
+        if ($bimtek->isLocked()) {
+            abort(403, 'Sertifikat tidak dapat diubah karena Bimtek telah dikunci.');
+        }
+
         if (! $this->canManage($bimtek)) {
             abort(403, 'Hanya PIC atau Panitia yang dapat mengelola sertifikat.');
         }

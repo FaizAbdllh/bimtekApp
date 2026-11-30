@@ -81,7 +81,7 @@
                     </a>
                 @endif
 
-                @if($canManage)
+                @if($canModify)
                     <a href="{{ route('bimtek.absensi.create', $bimtek->id) }}"
                         class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 text-white hover:bg-primary-800 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                         <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -389,7 +389,7 @@
                                                 </a>
 
                                                 {{-- Opsi Toggle Gerbang (Aktor Panitia Pokja Only) --}}
-                                                @if($canManage)
+                                                @if($canModify)
                                                     {{-- REFAKTORISASI: Kestabilan array binding ID parameter rute --}}
                                                     <form action="{{ route('bimtek.absensi.toggle-status', [$bimtek->id, $sesi->id]) }}"
                                                         method="POST"
@@ -436,7 +436,7 @@
                             untuk penugasan ini.
                         </p>
 
-                        @if($canManage)
+                        @if($canModify)
                             {{-- REFAKTORISASI: Penyelarasan model ID rute buat sesi --}}
                             <div class="mt-4">
                                 <a href="{{ route('bimtek.absensi.create', $bimtek->id) }}"
