@@ -4,4 +4,8 @@
 
 @layer base {
     th { @apply font-semibold; }
+
+    [x-cloak] {
+        display: none !important;
+    }
 }

@@ -167,7 +167,7 @@
                 <th>NIP</th>
                 <th>Email</th>
                 <th>Instansi</th>
-                <th>No. Telepon</th>
+                
             </tr>
         </thead>
         <tbody>
@@ -178,7 +178,7 @@
                 <td class="center">{{ $p->nip ?? '-' }}</td>
                 <td>{{ $p->email }}</td>
                 <td>{{ $p->asal_instansi ?? '-' }}</td>
-                <td class="center">{{ $p->no_telepon ?? '-' }}</td>
+                
             </tr>
             @empty
             <tr>

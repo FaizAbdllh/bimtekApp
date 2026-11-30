@@ -44,8 +44,8 @@
                     </svg>
                 </div>
                 <div class="ml-4">
-                    <p class="text-sm text-gray-500">Bimtek Saya</p>
-                    <p class="text-2xl font-semibold text-gray-800">{{ $bimtekSaya ?? 0 }}</p>
+                    <p class="text-sm text-gray-500">Bimtek Diikuti</p>
+                    <p class="text-2xl font-semibold text-gray-800">{{ $bimtekDiikuti ?? 0 }}</p>
                 </div>
             </div>
         </div>
@@ -122,7 +122,9 @@
                                 <span class="flex-shrink-0 px-2 py-1 text-xs font-semibold rounded-full 
                                     @if($bimtek->pic_user_id === auth()->id()) bg-primary-100 text-primary-800
                                     @else bg-secondary-100 text-secondary-800 @endif">
-                                    {{ $bimtek->pic_user_id === auth()->id() ? 'PIC' : ($bimtek->pivot->fungsi_panitia ?? 'Panitia') }}
+                                    {{ $bimtek->pic_user_id === auth()->id()
+                                        ? 'PIC'
+                                        : ($bimtek->panitia->contains(auth()->id()) ? 'Panitia' : 'Peserta') }}
                                 </span>
                             </div>
                         </div>

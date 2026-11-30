@@ -48,7 +48,8 @@
             'selesai' => 'Selesai',
             'dibatalkan' => 'Dibatalkan',
         ];
-        $canManage = ($bimtek->pic_user_id === auth()->id() || $bimtek->panitia()->where('user_id', auth()->id())->exists() || auth()->user()->isAdminIt());
+        $canManage = ! $bimtek->isLocked()
+            && ($bimtek->pic_user_id === auth()->id() || $bimtek->panitia()->where('user_id', auth()->id())->exists() || auth()->user()->isAdminIt());
         $isPic = $bimtek->pic_user_id === auth()->id();
 
         /* ============ Verifikasi dokumen peserta ============ */
@@ -72,10 +73,10 @@
         $tabs = [
             'ringkasan' => 'Ringkasan',
             'administrasi' => 'Administrasi',
-            'materi' => 'Materi',
         ];
-        if ($bimtek->has_tugas) { $tabs['tugas'] = 'Penugasan'; }
-        $tabs['absensi'] = 'Presensi';
+        if ($bimtek->has_materi) { $tabs['materi'] = 'Materi'; }
+        if ($bimtek->has_tugas && $bimtek->status !== 'dibatalkan') { $tabs['tugas'] = 'Penugasan'; }
+        if ($bimtek->status !== 'dibatalkan') { $tabs['absensi'] = 'Presensi'; }
         $tabs['peserta_tab'] = 'Peserta';
         if ($bimtek->has_sertifikat) { $tabs['sertifikat'] = 'Sertifikat'; }
     @endphp
@@ -302,7 +303,7 @@
                                     @endif
 
                                     {{-- Pembatalan: hanya PIC utama, dipisahkan dari aksi utama --}}
-                                    @if($isPic && !in_array($bimtek->status, ['selesai', 'dibatalkan']))
+                                    @if($isPic && in_array($bimtek->status, ['persiapan', 'registrasi', 'persiapan_selesai', 'berlangsung']))
                                         <form action="{{ route('bimtek.update-status', $bimtek->id) }}" method="POST" class="sm:ml-auto">
                                             @csrf
                                             @method('PATCH')
@@ -342,18 +343,38 @@
                             <div class="border-b border-gray-200 px-6 py-4">
                                 <h3 class="{{ $cardTitle }}">Pengaturan kelas</h3>
                                 <p class="mt-0.5 text-sm text-gray-500">
-                                    Pengaturan ini hanya dapat diubah selama fase <span class="font-semibold">Persiapan</span>.
+                                    Kebutuhan materi dapat diubah selama <span class="font-semibold">Persiapan atau Registrasi</span>. Fitur tugas dan sertifikat dikunci setelah Persiapan.
                                 </p>
                             </div>
 
                             <div class="divide-y divide-gray-200">
+                                <form action="{{ route('bimtek.toggle-materi', $bimtek->id) }}" method="POST" class="flex items-center justify-between gap-4 px-6 py-4">
+                                    @csrf
+                                    @method('PATCH')
+                                    <div class="min-w-0">
+                                        <h4 class="text-sm font-semibold text-gray-800">Materi kegiatan</h4>
+                                        <p class="mt-0.5 text-sm text-gray-500">Wajibkan minimal satu berkas materi sebelum persiapan dinyatakan selesai.</p>
+                                    </div>
+                                    <label class="relative inline-flex shrink-0 items-center {{ !in_array($bimtek->status, ['persiapan', 'registrasi']) ? 'cursor-not-allowed opacity-50' : 'cursor-pointer' }}">
+                                        <input type="checkbox" name="has_materi" value="1" class="peer sr-only"
+                                               aria-label="Wajibkan materi kegiatan"
+                                               {{ $bimtek->has_materi ? 'checked' : '' }}
+                                               {{ !in_array($bimtek->status, ['persiapan', 'registrasi']) ? 'disabled' : '' }}
+                                               onchange="this.form.submit()">
+                                        <div class="{{ $switchTrack }}"></div>
+                                        <span class="ml-3 w-16 text-sm font-semibold {{ $bimtek->has_materi ? 'text-primary-700' : 'text-gray-500' }}">
+                                            {{ $bimtek->has_materi ? 'Wajib' : 'Tidak' }}
+                                        </span>
+                                    </label>
+                                </form>
+
                                 <form action="{{ route('bimtek.toggle-tugas', $bimtek->id) }}" method="POST" class="flex items-center justify-between gap-4 px-6 py-4">
                                     @csrf
                                     @method('PATCH')
                                     <div class="min-w-0">
                                         <h4 class="text-sm font-semibold text-gray-800">Penugasan peserta</h4>
-                                        <p class="mt-0.5 text-sm text-gray-500">Peserta wajib mengerjakan tugas. Tab Penugasan akan muncul saat aktif.</p>
-                                        @if($bimtek->has_tugas)
+                                        <p class="mt-0.5 text-sm text-gray-500">Aktifkan modul pengumpulan dan penilaian tugas. Pengaruhnya terhadap sertifikat diatur terpisah.</p>
+                                        @if($bimtek->has_tugas && $bimtek->status !== 'dibatalkan')
                                             <p class="mt-1 text-xs text-primary-700">Unggah minimal satu tugas di tab Penugasan sebelum acara dimulai.</p>
                                         @endif
                                     </div>
@@ -369,6 +390,49 @@
                                         </span>
                                     </label>
                                 </form>
+
+                                @if($bimtek->has_tugas && $bimtek->has_sertifikat && !auth()->user()->isAdminIt())
+                                    <form action="{{ route('bimtek.kriteria-tugas', $bimtek->id) }}" method="POST" class="px-6 py-4">
+                                        @csrf
+                                        @method('PATCH')
+                                        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                                            <div class="min-w-0 flex-1">
+                                                <h4 class="text-sm font-semibold text-gray-800">Kriteria tugas pada sertifikat</h4>
+                                                <p class="mt-0.5 text-sm text-gray-500">Jika aktif, seluruh tugas harus terkumpul dan dinilai sebelum peserta dinyatakan lulus.</p>
+
+                                                <label class="mt-3 inline-flex items-center gap-2 text-sm font-medium text-gray-700">
+                                                    <input type="hidden" name="syarat_tugas_wajib" value="0">
+                                                    <input type="checkbox" name="syarat_tugas_wajib" value="1"
+                                                           class="rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                                                           {{ old('syarat_tugas_wajib', $bimtek->syarat_tugas_wajib) ? 'checked' : '' }}
+                                                           {{ $bimtek->status !== 'persiapan' ? 'disabled' : '' }}>
+                                                    Jadikan tugas sebagai syarat kelulusan
+                                                </label>
+                                            </div>
+
+                                            <div class="w-full sm:w-56">
+                                                <label for="syarat_tugas_persen" class="block text-sm font-semibold text-gray-700">Nilai minimum tugas</label>
+                                                <div class="mt-1 flex items-center gap-2">
+                                                    <input type="number" name="syarat_tugas_persen" id="syarat_tugas_persen"
+                                                           value="{{ old('syarat_tugas_persen', $bimtek->syarat_tugas_persen ?? 70) }}"
+                                                           min="0" max="100" required
+                                                           class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                                                           {{ $bimtek->status !== 'persiapan' ? 'disabled' : '' }}>
+                                                    <span class="text-sm text-gray-500">/ 100</span>
+                                                </div>
+                                            </div>
+
+                                            @if($bimtek->status === 'persiapan')
+                                                <button type="submit" class="inline-flex justify-center rounded-lg bg-primary-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-700">
+                                                    Simpan Kriteria
+                                                </button>
+                                            @endif
+                                        </div>
+                                        @error('syarat_tugas_persen')
+                                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                                        @enderror
+                                    </form>
+                                @endif
 
                                 @if(!auth()->user()->isAdminIt())
                                     <form action="{{ route('bimtek.toggle-sertifikat', $bimtek->id) }}" method="POST" class="flex items-center justify-between gap-4 px-6 py-4">
@@ -526,7 +590,7 @@
                                     @endif
 
                                     {{-- Link registrasi --}}
-                                    @if($canManage && $bimtek->mode_pelaksanaan !== 'internal')
+                                    @if($canManage && $bimtek->isEksternal())
                                         <section class="pt-6">
                                             <h3 class="{{ $sectionTitle }}">Link registrasi peserta</h3>
                                             <p class="mb-3 mt-0.5 text-sm text-gray-500">Calon peserta mendaftar sendiri melalui link ini.</p>
@@ -542,11 +606,20 @@
                                                     </button>
                                                 </div>
                                             @else
-                                                <form action="{{ route('bimtek.generate-invite', $bimtek->id) }}" method="POST">
-                                                    @csrf
-                                                    <button type="submit" class="{{ $btnPrimary }}">Buat Link Registrasi</button>
-                                                </form>
+                                                @if($bimtek->status === 'registrasi')
+                                                    <form action="{{ route('bimtek.generate-invite', $bimtek->id) }}" method="POST">
+                                                        @csrf
+                                                        <button type="submit" class="{{ $btnPrimary }}">Buat Link Registrasi</button>
+                                                    </form>
+                                                @else
+                                                    <p class="text-sm text-gray-500">Link dapat dibuat setelah status kegiatan masuk fase Registrasi.</p>
+                                                @endif
                                             @endif
+                                        </section>
+                                    @elseif($canManage && $bimtek->isInternal())
+                                        <section class="pt-6">
+                                            <h3 class="{{ $sectionTitle }}">Peserta internal</h3>
+                                            <p class="mt-0.5 text-sm text-gray-500">Peserta dipilih dari akun Pegawai Internal. Kegiatan internal tidak menyediakan registrasi publik.</p>
                                         </section>
                                     @endif
                                 </div>
@@ -580,7 +653,7 @@
                             </div>
 
                             {{-- ===== TAB: PENUGASAN ===== --}}
-                            @if($bimtek->has_tugas)
+                            @if($bimtek->has_tugas && $bimtek->status !== 'dibatalkan')
                                 <div x-show="tab === 'tugas'" x-cloak>
                                     @if($isLocked)
                                         <p class="{{ $empty }}">Akses tugas dikunci. Selesaikan verifikasi berkas administrasi Anda terlebih dahulu.</p>
@@ -613,6 +686,7 @@
                             @endif
 
                             {{-- ===== TAB: PRESENSI ===== --}}
+                            @if($bimtek->status !== 'dibatalkan')
                             <div x-show="tab === 'absensi'" x-cloak>
                                 @if($isLocked)
                                     <p class="{{ $empty }}">Akses presensi dikunci hingga berkas administrasi Anda disetujui panitia.</p>
@@ -642,6 +716,7 @@
                                     @endif
                                 @endif
                             </div>
+                            @endif
 
                             {{-- ===== TAB: PESERTA / ANGGOTA KELAS ===== --}}
                             <div x-show="tab === 'peserta_tab'" x-cloak>
@@ -749,7 +824,7 @@
                 <div class="space-y-6">
 
                     {{-- Verifikasi dokumen: menonjol hanya jika ada antrean --}}
-                    @if($bimtek->butuh_verifikasi_dokumen && $canManage)
+                    @if($bimtek->isEksternal() && $bimtek->butuh_verifikasi_dokumen && $canManage)
                         @php
                             $pendingCount = Illuminate\Support\Facades\DB::table('bimtek_pesertas')->where('bimtek_id', $bimtek->id)->where('status_verifikasi', 'pending')->count();
                         @endphp
@@ -807,7 +882,7 @@
                     <div class="{{ $card }}">
                         <div class="{{ $cardHead }}">
                             <h3 class="{{ $cardTitle }}">Pemateri</h3>
-                            @if($canManage && in_array($bimtek->status, ['disetujui_final', 'persiapan']))
+                            @if($canManage && in_array($bimtek->status, ['disetujui_final', 'persiapan', 'registrasi']))
                                 <button type="button" x-data @click="$dispatch('open-modal', 'add-pemateri-modal')" class="{{ $link }} shrink-0">+ Tambah</button>
                             @endif
                         </div>
@@ -823,7 +898,7 @@
                                                     <p class="truncate text-xs text-gray-500">{{ $pemateri->asal_instansi }}</p>
                                                 </div>
                                             </div>
-                                            @if($canManage && in_array($bimtek->status, ['disetujui_final', 'persiapan']))
+                                            @if($canManage && in_array($bimtek->status, ['disetujui_final', 'persiapan', 'registrasi']))
                                                 <form action="{{ route('bimtek.remove-pemateri', [$bimtek->id, $pemateri->id]) }}" method="POST" onsubmit="return confirm('Hapus narasumber ini dari daftar pengajaran kelas?')" class="shrink-0">
                                                     @csrf
                                                     @method('DELETE')
@@ -834,7 +909,7 @@
                                     @endforeach
                                 </ul>
                             @else
-                                <p class="text-sm text-gray-500">Belum ada pemateri.{{ $canManage && in_array($bimtek->status, ['disetujui_final', 'persiapan']) ? ' Klik + Tambah untuk mendaftarkan narasumber.' : '' }}</p>
+                                <p class="text-sm text-gray-500">Belum ada pemateri.{{ $canManage && in_array($bimtek->status, ['disetujui_final', 'persiapan', 'registrasi']) ? ' Klik + Tambah untuk mendaftarkan narasumber.' : '' }}</p>
                             @endif
                         </div>
                     </div>
@@ -905,14 +980,17 @@
     </x-modal>
 
     {{-- Unggah surat undangan --}}
-    <x-modal name="upload-undangan-modal" :show="false" maxWidth="md">
+    <x-modal name="upload-undangan-modal" :show="$errors->has('surat_draft')" maxWidth="md">
         <form action="{{ route('bimtek.upload-draft', $bimtek->id) }}" method="POST" enctype="multipart/form-data" class="p-6">
             @csrf
             <h3 class="{{ $cardTitle }} mb-1">Unggah surat undangan</h3>
             <p class="mb-4 text-sm leading-relaxed text-gray-500">Unggah surat undangan resmi BBPMP dalam format PDF (maksimal 5 MB).</p>
             <div class="mb-5">
                 <label class="{{ $label }}">Berkas surat</label>
-                <input type="file" name="surat_draft" accept=".pdf" class="{{ $input }}" required>
+                <input type="file" name="surat_draft" accept=".pdf" class="{{ $input }} @error('surat_draft') border-red-500 @enderror" required>
+                @error('surat_draft')
+                    <p class="mt-2 text-sm text-red-600" role="alert">{{ $message }}</p>
+                @enderror
             </div>
             <div class="flex items-center justify-end gap-3 border-t border-gray-200 pt-4">
                 <button type="button" x-on:click="$dispatch('close')" class="{{ $btnGhost }}">Batal</button>

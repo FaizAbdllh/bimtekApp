@@ -44,6 +44,11 @@
                 </svg>
                 <div>
                     <span class="font-semibold">Status Verifikasi Anggaran :</span> {{ $statusLabels[$pengajuan->status] ?? $pengajuan->status }}
+                    @if($pengajuan->ppk_approved_at)
+                        <p class="mt-1 text-xs text-gray-600">
+                            Disetujui PPK pada {{ $pengajuan->ppk_approved_at->format('d M Y, H:i') }} WIB
+                        </p>
+                    @endif
                 </div>
             </div>
 
@@ -118,6 +123,7 @@
                                         <th scope="col" class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Satuan 2</th>
                                         <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Harga Satuan</th>
                                         <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Biaya</th>
+                                        <th scope="col" class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Validasi SBM</th>
                                     </tr>
                                 </thead>
                                 <tbody class="bg-white divide-y divide-gray-200">
@@ -133,6 +139,18 @@
                                         <td class="px-4 py-3 text-center text-sm text-gray-500">{{ $anggaran->satuan_2 ?? '-' }}</td>
                                         <td class="px-4 py-3 text-right text-sm font-medium text-gray-900">Rp {{ number_format($anggaran->harga_satuan ?? 0, 0, ',', '.') }}</td>
                                         <td class="px-4 py-3 text-right text-sm font-semibold text-gray-900">Rp {{ number_format($anggaran->total_biaya ?? 0, 0, ',', '.') }}</td>
+                                        <td class="px-4 py-3 text-center">
+                                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold {{ $anggaran->status_badge_color }}">
+                                                {{ $anggaran->status_label }}
+                                            </span>
+                                            @if(!is_null($anggaran->persentase_deviasi))
+                                                <p class="mt-1 text-xs font-medium text-gray-600">
+                                                    {{ $anggaran->persentase_deviasi > 0 ? '+' : '' }}{{ number_format((float) $anggaran->persentase_deviasi, 2, ',', '.') }}%
+                                                </p>
+                                            @else
+                                                <p class="mt-1 text-xs text-gray-400">Tanpa deviasi</p>
+                                            @endif
+                                        </td>
                                     </tr>
                                     @endforeach
                                 </tbody>

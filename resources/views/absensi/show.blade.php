@@ -92,7 +92,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                                 </svg>
-                                Kunci Gerbang
+                                Kunci Sesi
                             </button>
                         @else
                             <button type="submit"
@@ -101,7 +101,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
                                 </svg>
-                                Buka Gerbang
+                                Buka Sesi
                             </button>
                         @endif
                     </form>
@@ -139,6 +139,11 @@
                                         <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
                                             Waktu Presensi
                                         </th>
+                                        @if(in_array($bimtek->mode_pelaksanaan, ['online', 'hybrid']))
+                                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                                Bukti Online
+                                            </th>
+                                        @endif
 
                                         @if($canManage)
                                             <th class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500 pr-6 w-24">
@@ -168,6 +173,24 @@
                                                 {{ $absensi->created_at->format('H:i') }}
                                                 <span class="text-xs text-gray-500">WIB</span>
                                             </td>
+
+                                            @if(in_array($bimtek->mode_pelaksanaan, ['online', 'hybrid']))
+                                                <td class="px-6 py-4 text-center">
+                                                    @if($absensi->bukti_hadir_online_path)
+                                                        @if($canManage || $absensi->user_id === auth()->id())
+                                                            <a href="{{ route('bimtek.absensi.view-proof', [$bimtek->id, $sesi->id, $absensi->user_id]) }}"
+                                                                target="_blank" rel="noopener"
+                                                                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary-600 hover:text-primary-800 hover:bg-primary-50 rounded-lg transition-colors">
+                                                                Lihat Bukti
+                                                            </a>
+                                                        @else
+                                                            <span class="text-xs text-gray-400">Privat</span>
+                                                        @endif
+                                                    @else
+                                                        <span class="text-xs text-gray-400">Tanpa bukti</span>
+                                                    @endif
+                                                </td>
+                                            @endif
 
                                             @if($canManage)
                                                 <td class="px-6 py-4 text-right pr-6 align-middle whitespace-nowrap">
@@ -207,6 +230,38 @@
 
             {{-- Kanan: Panel Informasi & Statistik Sesi --}}
             <div class="space-y-6">
+                @if($canManage)
+                    <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 p-6">
+                        <h3 class="text-lg font-bold text-gray-800 mb-2">Tambah Kehadiran Manual</h3>
+                        <p class="mb-4 text-sm text-gray-500">Pilih peserta yang belum tercatat hadir pada sesi ini.</p>
+
+                        @if($notAttendedPeserta->isNotEmpty())
+                            <form action="{{ route('bimtek.absensi.tambah-kehadiran', [$bimtek->id, $sesi->id]) }}" method="POST" class="space-y-3">
+                                @csrf
+                                <label for="manual-user-id" class="block text-sm font-semibold text-gray-700">Peserta</label>
+                                <select id="manual-user-id" name="user_id" required
+                                        class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="">Pilih peserta</option>
+                                    @foreach($notAttendedPeserta->sortBy('name') as $peserta)
+                                        <option value="{{ $peserta->id }}">{{ $peserta->name }} — {{ $peserta->email }}</option>
+                                    @endforeach
+                                </select>
+                                @error('user_id')
+                                    <p class="text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                                <button type="submit"
+                                        class="inline-flex w-full items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-800 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                                    Tandai Hadir
+                                </button>
+                            </form>
+                        @else
+                            <p class="rounded-lg bg-green-50 p-3 text-sm font-medium text-green-800">
+                                Seluruh peserta sudah tercatat hadir.
+                            </p>
+                        @endif
+                    </div>
+                @endif
+
                 <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 p-6">
                     <h3 class="text-lg font-bold text-gray-800 mb-4">
                         Informasi Sesi

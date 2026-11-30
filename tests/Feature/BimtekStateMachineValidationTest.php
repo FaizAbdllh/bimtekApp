@@ -2,27 +2,31 @@
 
 namespace Tests\Feature;
 
+use App\Models\AbsensiPeserta;
 use App\Models\Bimtek;
+use App\Models\BimtekPemateri;
+use App\Models\FasilitasLogistik;
+use App\Models\Materi;
+use App\Models\PengumpulanTugas;
 use App\Models\Role;
 use App\Models\SesiAbsensi;
-use App\Models\BimtekPemateri;
-use App\Models\Materi;
-use App\Models\FasilitasLogistik;
 use App\Models\Tugas;
-use App\Models\PengumpulanTugas;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
-use Illuminate\Support\Facades\Storage;
 
 class BimtekStateMachineValidationTest extends TestCase
 {
     use RefreshDatabase;
 
     protected User $pic;
+
     protected User $panitia;
+
     protected Bimtek $bimtek;
+
     protected Role $roleInternal;
 
     protected function setUp(): void
@@ -33,15 +37,15 @@ class BimtekStateMachineValidationTest extends TestCase
         Storage::fake('public');
 
         $this->roleInternal = Role::create(['nama_peran' => 'Pegawai Internal']);
-        
+
         // Memastikan akun PIC berstatus aktif sesuai Aturan 2
         $this->pic = User::factory()->create([
-            'role_id' => $this->roleInternal->id, 
-            'is_active' => true 
+            'role_id' => $this->roleInternal->id,
+            'is_active' => true,
         ]);
-        
+
         $this->panitia = User::factory()->create([
-            'role_id' => $this->roleInternal->id
+            'role_id' => $this->roleInternal->id,
         ]);
 
         $this->bimtek = Bimtek::factory()->create([
@@ -67,7 +71,7 @@ class BimtekStateMachineValidationTest extends TestCase
     }
 
     // ==================== TESTS FOR canOpenRegistration() ====================
-    
+
     #[Test]
     public function can_open_registration_when_all_requirements_met(): void
     {
@@ -83,11 +87,11 @@ class BimtekStateMachineValidationTest extends TestCase
             'file_surat_undangan_path' => $dummyPath,
             // ... atribut lain yang dibutuhkan ...
         ]);
-        
+
         // Pastikan $this->bimtek dari setUp() sudah memiliki PIC aktif, Panitia,
         // Kuota, Lokasi, Tgl Mulai/Selesai valid, Surat Undangan, dan Mode Pelaksanaan.
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertTrue($check['allowed']);
         $this->assertEmpty($check['errors']);
     }
@@ -96,9 +100,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_open_registration_if_not_in_persiapan_status(): void
     {
         $this->bimtek->update(['status' => 'registrasi']);
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Bimtek harus berada dalam fase Persiapan untuk dapat membuka registrasi.', $check['errors']);
     }
@@ -108,9 +112,9 @@ class BimtekStateMachineValidationTest extends TestCase
     {
         // Simulasi PIC tidak aktif (asumsi relasi pic bisa dimodifikasi)
         $this->bimtek->pic->update(['is_active' => false]);
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('PIC kegiatan belum ditetapkan, atau akun PIC yang bersangkutan saat ini tidak aktif.', $check['errors']);
     }
@@ -120,9 +124,9 @@ class BimtekStateMachineValidationTest extends TestCase
     {
         // Hapus semua panitia yang mungkin dibuat oleh factory
         $this->bimtek->panitia()->detach();
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Minimal satu orang panitia harus ditambahkan ke dalam kegiatan ini.', $check['errors']);
     }
@@ -131,9 +135,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_open_registration_if_judul_rencana_empty(): void
     {
         $this->bimtek->update(['judul_rencana' => null]);
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Judul rencana kegiatan belum diisi.', $check['errors']);
     }
@@ -142,9 +146,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_open_registration_if_kuota_peserta_invalid(): void
     {
         $this->bimtek->update(['jumlah_peserta' => 0]);
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Kuota peserta wajib diisi dengan angka lebih dari nol.', $check['errors']);
     }
@@ -153,9 +157,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_open_registration_if_tanggal_rencana_incomplete(): void
     {
         $this->bimtek->update(['tanggal_mulai_rencana' => null]);
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Tanggal mulai dan selesai rencana pelaksanaan belum lengkap.', $check['errors']);
     }
@@ -167,9 +171,9 @@ class BimtekStateMachineValidationTest extends TestCase
             'tanggal_mulai_rencana' => now()->addDays(5),
             'tanggal_selesai_rencana' => now()->addDays(2),
         ]);
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Logika jadwal keliru: Tanggal selesai tidak boleh lebih awal dari tanggal mulai.', $check['errors']);
     }
@@ -178,9 +182,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_open_registration_if_surat_undangan_missing(): void
     {
         $this->bimtek->update(['file_surat_undangan_path' => null]);
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Dokumen surat undangan resmi belum diunggah.', $check['errors']);
     }
@@ -190,11 +194,11 @@ class BimtekStateMachineValidationTest extends TestCase
     {
         $this->bimtek->update([
             'mode_pelaksanaan' => 'online',
-            'virtual_meeting_url' => null
+            'virtual_meeting_url' => null,
         ]);
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Pelaksanaan berstatus Online/Hybrid mewajibkan ketersediaan tautan (URL) virtual meeting.', $check['errors']);
     }
@@ -205,9 +209,9 @@ class BimtekStateMachineValidationTest extends TestCase
         // Asumsi tidak ada dokumen yang direlasikan
         $this->bimtek->update(['butuh_verifikasi_dokumen' => true]);
         $this->bimtek->syaratDokumens()->delete();
-        
+
         $check = $this->bimtek->canOpenRegistration();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Fitur verifikasi dokumen diaktifkan, namun belum ada jenis dokumen persyaratan yang ditambahkan.', $check['errors']);
     }
@@ -227,28 +231,28 @@ class BimtekStateMachineValidationTest extends TestCase
             'lokasi_aktual' => 'Ruang Aula Utama',
             'mode_pelaksanaan' => 'offline',
         ]);
-        
+
         // 2. Siapkan relasi wajib secara manual (tanpa factory khusus)
         $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
         $this->bimtek->peserta()->attach($peserta->id, ['status_verifikasi' => 'verified']);
-        
+
         // Buat manual menggunakan model langsung
         BimtekPemateri::create([
             'bimtek_id' => $this->bimtek->id,
             'nama_pemateri' => 'Dr. Budi, M.Kom', // Sesuaikan kolom tabel pemateri Anda jika berbeda
             'asal_instansi' => 'Universitas Andalas',
         ]);
-        
+
         Materi::create([
             'bimtek_id' => $this->bimtek->id,
             'judul' => 'Modul Dasar Sistem', // Sesuaikan kolom tabel materi Anda jika berbeda
             'file_path' => 'uploads/materi/dummy.pdf',
             'tipe' => 'materi',
         ]);
-        
+
         // Eksekusi
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertTrue($check['allowed']);
         $this->assertEmpty($check['errors']);
     }
@@ -257,9 +261,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_complete_preparation_if_not_in_registrasi_status(): void
     {
         $this->bimtek->update(['status' => 'persiapan']);
-        
+
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Bimtek harus berada dalam fase Registrasi untuk dapat diselesaikan persiapannya.', $check['errors']);
     }
@@ -269,9 +273,9 @@ class BimtekStateMachineValidationTest extends TestCase
     {
         $this->bimtek->update(['status' => 'registrasi']);
         $this->bimtek->panitia()->detach(); // Hapus panitia dari setUp
-        
+
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Minimal satu orang panitia harus tetap terdaftar dalam kegiatan ini.', $check['errors']);
     }
@@ -281,9 +285,9 @@ class BimtekStateMachineValidationTest extends TestCase
     {
         $this->bimtek->update(['status' => 'registrasi']);
         // Tidak meng-attach peserta sama sekali
-        
+
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Belum ada peserta yang mendaftar. Kelas tidak dapat dilanjutkan ke tahap persiapan selesai tanpa peserta.', $check['errors']);
     }
@@ -297,14 +301,14 @@ class BimtekStateMachineValidationTest extends TestCase
         ]);
 
         $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
-        
+
         // PERBAIKAN 1: Ubah 'menunggu' menjadi 'pending'
         $this->bimtek->peserta()->attach($peserta->id, ['status_verifikasi' => 'pending']);
-        
+
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertFalse($check['allowed']);
-        $this->assertContains('Masih terdapat dokumen peserta yang belum diperiksa panitia. Loloskan atau tolak sisa pendaftar terlebih dahulu.', $check['errors']);
+        $this->assertContains('Masih terdapat 1 peserta dengan dokumen yang belum diperiksa panitia. Loloskan atau tolak terlebih dahulu.', $check['errors']);
     }
 
     #[Test]
@@ -314,13 +318,13 @@ class BimtekStateMachineValidationTest extends TestCase
             'status' => 'registrasi',
             'has_tugas' => true, // Syarat tugas aktif
         ]);
-        
+
         // Inject 1 peserta agar lolos validasi peserta
         $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
         $this->bimtek->peserta()->attach($peserta->id);
 
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Fitur tugas kelas diaktifkan, namun draf lembar tugas belum dibuat ke dalam sistem.', $check['errors']);
     }
@@ -329,18 +333,45 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_complete_preparation_if_pemateri_or_materi_missing(): void
     {
         $this->bimtek->update(['status' => 'registrasi']);
-       $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
+        $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
         $this->bimtek->peserta()->attach($peserta->id);
-        
+
         // Kosongkan pemateri dan materi secara manual jika ada sisa dari test lain
         $this->bimtek->pemateris()->delete();
         $this->bimtek->materis()->delete();
 
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Daftar narasumber/pemateri belum ditambahkan.', $check['errors']);
         $this->assertContains('Modul materi kegiatan belum diunggah.', $check['errors']);
+    }
+
+    #[Test]
+    public function can_complete_preparation_without_materi_when_material_is_not_required(): void
+    {
+        $this->bimtek->update([
+            'status' => 'registrasi',
+            'has_materi' => false,
+            'has_tugas' => false,
+            'tanggal_mulai_aktual' => now()->addDays(5),
+            'tanggal_selesai_aktual' => now()->addDays(6),
+            'lokasi_aktual' => 'Ruang Online',
+            'mode_pelaksanaan' => 'offline',
+        ]);
+
+        $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
+        $this->bimtek->peserta()->attach($peserta->id, ['status_verifikasi' => 'verified']);
+        BimtekPemateri::create([
+            'bimtek_id' => $this->bimtek->id,
+            'nama_pemateri' => 'Dr. Budi, M.Kom',
+            'asal_instansi' => 'Universitas Andalas',
+        ]);
+
+        $check = $this->bimtek->canCompletePreparation();
+
+        $this->assertTrue($check['allowed']);
+        $this->assertNotContains('Modul materi kegiatan belum diunggah.', $check['errors']);
     }
 
     #[Test]
@@ -353,9 +384,9 @@ class BimtekStateMachineValidationTest extends TestCase
         ]);
         $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
         $this->bimtek->peserta()->attach($peserta->id);
-        
+
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Jadwal aktual pelaksanaan (tanggal mulai & selesai) wajib ditetapkan secara final sebelum pendaftaran ditutup.', $check['errors']);
     }
@@ -367,18 +398,18 @@ class BimtekStateMachineValidationTest extends TestCase
             'status' => 'registrasi',
             'status_rt' => 'belum_dipenuhi', // Belum disetujui RT
         ]);
-        
+
         $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
         $this->bimtek->peserta()->attach($peserta->id);
-        
+
         // Buat data logistik secara manual
         FasilitasLogistik::create([
             'bimtek_id' => $this->bimtek->id,
             'nama_fasilitas' => 'Proyektor', // Sesuaikan kolom tabel fasilitas_logistiks Anda jika berbeda
         ]);
-        
+
         $check = $this->bimtek->canCompletePreparation();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Terdapat permohonan fasilitas/logistik yang diajukan, namun belum disetujui atau dipenuhi oleh Koordinator RT.', $check['errors']);
     }
@@ -399,7 +430,7 @@ class BimtekStateMachineValidationTest extends TestCase
         ]);
 
         $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
-        
+
         // PERBAIKAN 2: Daftarkan peserta ke kelas Bimtek terlebih dahulu agar Foreign Key valid
         $this->bimtek->peserta()->attach($peserta->id);
 
@@ -407,7 +438,7 @@ class BimtekStateMachineValidationTest extends TestCase
             'tugas_id' => $tugas->id,
             'bimtek_id' => $this->bimtek->id,
             'user_id' => $peserta->id,
-            'nilai' => null, 
+            'nilai' => null,
         ]);
 
         $check = $this->bimtek->canFinishEvent();
@@ -441,9 +472,9 @@ class BimtekStateMachineValidationTest extends TestCase
             'nama_pemateri' => 'Dr. Budi, M.Kom',
             'asal_instansi' => 'Universitas Andalas',
         ]);
-        
+
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertTrue($check['allowed']);
         $this->assertEmpty($check['errors']);
     }
@@ -452,9 +483,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_start_event_if_not_in_persiapan_selesai_status(): void
     {
         $this->bimtek->update(['status' => 'registrasi']);
-        
+
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Persiapan Bimtek belum dinyatakan selesai.', $check['errors']);
     }
@@ -467,9 +498,9 @@ class BimtekStateMachineValidationTest extends TestCase
             'tanggal_mulai_aktual' => null,
             'tanggal_selesai_aktual' => null,
         ]);
-        
+
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Tanggal mulai dan selesai aktual belum ditetapkan.', $check['errors']);
     }
@@ -482,9 +513,9 @@ class BimtekStateMachineValidationTest extends TestCase
             'tanggal_mulai_aktual' => now()->addDays(3),
             'tanggal_selesai_aktual' => now()->addDays(1), // Selesai lebih cepat dari mulai
         ]);
-        
+
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Tanggal mulai tidak boleh lebih besar dari tanggal selesai.', $check['errors']);
     }
@@ -497,9 +528,9 @@ class BimtekStateMachineValidationTest extends TestCase
             'tanggal_mulai_aktual' => now()->addDays(1), // Belum tiba (future date)
             'tanggal_selesai_aktual' => now()->addDays(2),
         ]);
-        
+
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Tanggal mulai aktual belum tiba.', $check['errors']);
     }
@@ -519,9 +550,9 @@ class BimtekStateMachineValidationTest extends TestCase
             'nama_sesi' => 'Sesi Tutup',
             'status' => 'ditutup',
         ]);
-        
+
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Minimal harus ada satu sesi absensi dengan status terbuka sebelum kegiatan dimulai.', $check['errors']);
     }
@@ -540,11 +571,11 @@ class BimtekStateMachineValidationTest extends TestCase
             'nama_sesi' => 'Sesi 1',
             'status' => 'terbuka',
         ]);
-        
+
         // Sengaja tidak membuat data BimtekPemateri
 
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Daftar narasumber/pemateri final belum tersedia.', $check['errors']);
     }
@@ -553,12 +584,12 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_start_event_if_no_panitia_left(): void
     {
         $this->bimtek->update(['status' => 'persiapan_selesai']);
-        
+
         // Hapus panitia yang di-attach dari setUp()
         $this->bimtek->panitia()->detach();
-        
+
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Tidak ada panitia yang terdaftar untuk mengawal kegiatan ini.', $check['errors']);
     }
@@ -575,7 +606,7 @@ class BimtekStateMachineValidationTest extends TestCase
         ]);
 
         $check = $this->bimtek->canStartEvent();
-        
+
         $this->assertFalse($check['allowed']);
         $this->assertContains('Tautan (URL) virtual meeting wajib diisi untuk pelaksanaan berstatus Online atau Hybrid.', $check['errors']);
     }
@@ -670,12 +701,13 @@ class BimtekStateMachineValidationTest extends TestCase
         // TAMBAHAN WAJIB: Masukkan minimal 1 peserta terverifikasi
         $peserta = User::factory()->create(['role_id' => $this->roleInternal->id]);
         $this->bimtek->peserta()->attach($peserta->id, ['status_verifikasi' => 'verified']);
+        $this->recordAttendanceFor($peserta);
         // Tidak perlu membuat data sertifikat, biarkan kosong agar memicu error
 
         $check = $this->bimtek->canFinishEvent();
 
         $this->assertFalse($check['allowed']);
-        
+
         // Pastikan teks string ini sama PERSIS karakternya dengan yang Anda tulis di model Bimtek.php
         $this->assertContains('Fitur sertifikat diaktifkan, namun belum ada sertifikat yang diterbitkan. Harap proses generate kelulusan/sertifikat terlebih dahulu.', $check['errors']);
     }
@@ -687,23 +719,24 @@ class BimtekStateMachineValidationTest extends TestCase
             'status' => 'berlangsung',
             'tanggal_selesai_aktual' => now()->subHours(2),
             'has_sertifikat' => true,
-            'has_tugas' => false, 
+            'has_tugas' => false,
         ]);
 
         // Buat 2 peserta dan verifikasi keduanya
         $peserta1 = User::factory()->create(['role_id' => $this->roleInternal->id]);
         $peserta2 = User::factory()->create(['role_id' => $this->roleInternal->id]);
-        
+
         $this->bimtek->peserta()->attach([
             $peserta1->id => ['status_verifikasi' => 'verified'],
             $peserta2->id => ['status_verifikasi' => 'verified'],
         ]);
+        $this->recordAttendanceFor($peserta1, $peserta2);
 
         // HANYA cetak 1 sertifikat menggunakan DB facade dan lengkapi kolom yang wajib (NOT NULL)
         \Illuminate\Support\Facades\DB::table('sertifikats')->insert([
             'bimtek_id' => $this->bimtek->id,
             'user_id' => $peserta1->id,
-            'nomor_sertifikat' => 'SRT/001/' . date('Y'),
+            'nomor_sertifikat' => 'SRT/001/'.date('Y'),
             'tanggal_terbit' => now()->toDateString(),
             'file_path' => 'sertifikat/dummy-001.pdf',
             'created_at' => now(),
@@ -714,6 +747,42 @@ class BimtekStateMachineValidationTest extends TestCase
 
         $this->assertFalse($check['allowed']);
         $this->assertContains('Masih terdapat 1 peserta terverifikasi yang belum diproses sertifikatnya.', $check['errors']);
+    }
+
+    #[Test]
+    public function can_finish_event_without_certificate_for_ineligible_participant(): void
+    {
+        $this->bimtek->update([
+            'status' => 'berlangsung',
+            'tanggal_selesai_aktual' => now()->subHours(2),
+            'has_tugas' => false,
+            'has_sertifikat' => true,
+        ]);
+
+        $pesertaLulus = User::factory()->create(['role_id' => $this->roleInternal->id]);
+        $pesertaTidakLulus = User::factory()->create(['role_id' => $this->roleInternal->id]);
+
+        $this->bimtek->peserta()->attach([
+            $pesertaLulus->id => ['status_verifikasi' => 'verified'],
+            $pesertaTidakLulus->id => ['status_verifikasi' => 'verified'],
+        ]);
+
+        $this->recordAttendanceFor($pesertaLulus);
+
+        \Illuminate\Support\Facades\DB::table('sertifikats')->insert([
+            'bimtek_id' => $this->bimtek->id,
+            'user_id' => $pesertaLulus->id,
+            'nomor_sertifikat' => 'SRT/LULUS/'.date('Y'),
+            'tanggal_terbit' => now()->toDateString(),
+            'file_path' => 'sertifikat/dummy-lulus.pdf',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $check = $this->bimtek->canFinishEvent();
+
+        $this->assertTrue($check['allowed']);
+        $this->assertEmpty($check['errors']);
     }
 
     #[Test]
@@ -733,7 +802,7 @@ class BimtekStateMachineValidationTest extends TestCase
         // Buat 2 peserta terverifikasi
         $pesertaRajin = User::factory()->create(['role_id' => $this->roleInternal->id]);
         $pesertaSakit = User::factory()->create(['role_id' => $this->roleInternal->id]);
-        
+
         $this->bimtek->peserta()->attach([
             $pesertaRajin->id => ['status_verifikasi' => 'verified'],
             $pesertaSakit->id => ['status_verifikasi' => 'verified'],
@@ -744,7 +813,7 @@ class BimtekStateMachineValidationTest extends TestCase
             'tugas_id' => $tugas->id,
             'bimtek_id' => $this->bimtek->id,
             'user_id' => $pesertaRajin->id,
-            'nilai' => 85, 
+            'nilai' => 85,
         ]);
         // Peserta 2 (Sakit) dibiarkan kosong, tidak ada record di tabel pengumpulan_tugas
 
@@ -755,15 +824,34 @@ class BimtekStateMachineValidationTest extends TestCase
         $this->assertEmpty($check['errors']);
     }
 
+    private function recordAttendanceFor(User ...$pesertas): void
+    {
+        $sesi = SesiAbsensi::create([
+            'bimtek_id' => $this->bimtek->id,
+            'nama_sesi' => 'Sesi Validasi Sertifikat',
+            'status' => 'ditutup',
+        ]);
+
+        foreach ($pesertas as $peserta) {
+            AbsensiPeserta::create([
+                'sesi_absensi_id' => $sesi->id,
+                'bimtek_id' => $this->bimtek->id,
+                'user_id' => $peserta->id,
+                'status_kehadiran' => 'hadir',
+                'waktu_presensi' => now(),
+            ]);
+        }
+    }
+
     // ==================== TESTS FOR canCancel() ====================
 
     #[Test]
     public function can_cancel_from_persiapan_status(): void
     {
-        $this->bimtek->update(['status' => 'persiapan_selesai']);
-        
+        $this->bimtek->update(['status' => 'persiapan']);
+
         $check = $this->bimtek->canCancel();
-        
+
         $this->assertTrue($check['allowed']);
         $this->assertEmpty($check['errors']);
     }
@@ -772,9 +860,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function can_cancel_from_registrasi_status(): void
     {
         $this->bimtek->update(['status' => 'registrasi']);
-        
+
         $check = $this->bimtek->canCancel();
-        
+
         $this->assertTrue($check['allowed']);
         $this->assertEmpty($check['errors']);
     }
@@ -783,9 +871,9 @@ class BimtekStateMachineValidationTest extends TestCase
     public function can_cancel_from_berlangsung_status(): void
     {
         $this->bimtek->update(['status' => 'berlangsung']);
-        
+
         $check = $this->bimtek->canCancel();
-        
+
         $this->assertTrue($check['allowed']);
         $this->assertEmpty($check['errors']);
     }
@@ -794,21 +882,32 @@ class BimtekStateMachineValidationTest extends TestCase
     public function cannot_cancel_if_already_selesai(): void
     {
         $this->bimtek->update(['status' => 'selesai']);
-        
+
         $check = $this->bimtek->canCancel();
-        
+
         $this->assertFalse($check['allowed']);
-        $this->assertContains('Kegiatan yang sudah diselesaikan secara penuh tidak dapat dibatalkan.', $check['errors']);
+        $this->assertContains('Kegiatan hanya dapat dibatalkan pada fase Persiapan, Registrasi, Persiapan Selesai, atau Berlangsung.', $check['errors']);
     }
 
     #[Test]
     public function cannot_cancel_if_already_dibatalkan(): void
     {
         $this->bimtek->update(['status' => 'dibatalkan']);
-        
+
         $check = $this->bimtek->canCancel();
-        
+
         $this->assertFalse($check['allowed']);
-        $this->assertContains('Kegiatan ini sudah berstatus dibatalkan.', $check['errors']);
+        $this->assertContains('Kegiatan hanya dapat dibatalkan pada fase Persiapan, Registrasi, Persiapan Selesai, atau Berlangsung.', $check['errors']);
+    }
+
+    #[Test]
+    public function cannot_cancel_rejected_proposal(): void
+    {
+        $this->bimtek->update(['status' => 'ditolak']);
+
+        $check = $this->bimtek->canCancel();
+
+        $this->assertFalse($check['allowed']);
+        $this->assertContains('Kegiatan hanya dapat dibatalkan pada fase Persiapan, Registrasi, Persiapan Selesai, atau Berlangsung.', $check['errors']);
     }
 }

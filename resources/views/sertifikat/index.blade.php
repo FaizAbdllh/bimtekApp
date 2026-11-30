@@ -62,7 +62,12 @@
                         <span class="text-primary-300">|</span>
                         <span>Seluruh Modul Tugas Wajib Terkumpul</span>
                         <span class="text-primary-300">|</span>
-                        <span>Rata-rata Nilai Tugas Kelompok &ge; {{ $bimtek->syarat_tugas_persen ?? 70 }} Poin</span>
+                        <span>Seluruh Tugas Telah Dinilai</span>
+                        <span class="text-primary-300">|</span>
+                        <span>{{ $bimtek->tugas->count() === 1 ? 'Nilai Tugas' : 'Rata-rata Nilai Tugas' }} &ge; {{ $bimtek->syarat_tugas_persen ?? 70 }} Poin</span>
+                    @else
+                        <span class="text-primary-300">|</span>
+                        <span>Tugas Tidak Menjadi Syarat Kelulusan</span>
                     @endif
                 </div>
             </div>
@@ -189,7 +194,7 @@
                                         <th class="px-6 py-3 text-center w-14">Pilih</th>
                                         <th class="px-6 py-3 text-left">Nama Lengkap Anggota</th>
                                         <th class="px-6 py-3 text-center">Rasio Kehadiran</th>
-                                        <th class="px-6 py-3 text-center">Rasio Penilaian Tugas</th>
+                                        <th class="px-6 py-3 text-center">Penilaian Tugas</th>
                                         <th class="px-6 py-3 text-center">Status Kelayakan</th>
                                         <th class="px-6 py-3 text-center pr-6 w-44">Status Dokumen</th>
                                     </tr>
@@ -222,15 +227,24 @@
                                                 <span class="text-xs text-gray-500 mt-0.5 block">Sesi: {{ $data['hadir_count'] }}/{{ $data['total_sesi'] }}</span>
                                             </td>
                                             <td class="px-6 py-4 text-center whitespace-nowrap">
-                                                @if($bimtek->syarat_tugas_wajib && $data['total_tugas'] > 0)
-                                                    <span class="text-sm font-semibold block {{ $data['lulus_nilai_tugas'] ? 'text-green-700' : 'text-red-600' }}">
-                                                        {{ $data['rata_rata_nilai_tugas'] !== null ? $data['rata_rata_nilai_tugas'] . ' Poin' : '-' }}
+                                                @if($data['total_tugas'] > 0)
+                                                    <span class="text-sm font-semibold block {{ !$bimtek->syarat_tugas_wajib || $data['lulus_nilai_tugas'] ? 'text-gray-800' : 'text-red-600' }}">
+                                                        {{ $data['rata_rata_nilai_tugas'] !== null ? ($data['total_tugas'] === 1 ? 'Nilai: ' : 'Rata-rata: ') . $data['rata_rata_nilai_tugas'] . ' / 100' : 'Belum ada nilai' }}
                                                     </span>
-                                                    <span class="text-xs mt-0.5 block {{ $data['lulus_kelengkapan_tugas'] ? 'text-green-700' : 'text-red-600' }}">
+                                                    <span class="text-xs mt-0.5 block {{ !$bimtek->syarat_tugas_wajib ? 'text-gray-500' : ($data['lulus_kelengkapan_tugas'] ? 'text-green-700' : 'text-red-600') }}">
                                                         Terkumpul: {{ $data['tugas_terkumpul'] }}/{{ $data['total_tugas'] }}
                                                     </span>
+                                                    <span class="text-xs mt-0.5 block {{ !$bimtek->syarat_tugas_wajib ? 'text-gray-500' : ($data['lulus_penilaian_tugas'] ? 'text-green-700' : 'text-amber-600') }}">
+                                                        Dinilai: {{ $data['tugas_dinilai'] }}/{{ $data['total_tugas'] }}
+                                                    </span>
+                                                    @if(!$bimtek->syarat_tugas_wajib)
+                                                        <span class="text-xs mt-1 block text-gray-500">Tidak memengaruhi kelulusan</span>
+                                                    @endif
+                                                @elseif($bimtek->syarat_tugas_wajib)
+                                                    <span class="text-sm font-semibold text-red-600">Belum ada tugas</span>
+                                                    <span class="text-xs mt-0.5 block text-red-600">Belum dapat memenuhi syarat</span>
                                                 @else
-                                                    <span class="text-sm text-gray-500">Bebas Tugas</span>
+                                                    <span class="text-sm text-gray-500">Tidak menjadi syarat kelulusan</span>
                                                 @endif
                                             </td>
                                             <td class="px-6 py-4 text-center whitespace-nowrap align-middle">
@@ -238,13 +252,24 @@
                                                     <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Lulus Seleksi</span>
                                                 @else
                                                     <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">Tidak Layak</span>
+                                                    <ul class="mt-1 space-y-0.5 text-xs text-red-600">
+                                                        @foreach($data['alasan_tidak_layak'] as $alasan)
+                                                            <li>{{ $alasan }}</li>
+                                                        @endforeach
+                                                    </ul>
                                                 @endif
                                             </td>
                                             <td class="px-6 py-4 text-center pr-6 whitespace-nowrap align-middle">
                                                 @if($data['has_sertifikat'])
                                                     <div class="flex items-center justify-center gap-1">
                                                         <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-primary-100 text-primary-800">Terbit Sah</span>
-                                                        {{-- REFAKTORISASI: Kestabilan ID parameter rute download & destroy dokumen terbit --}}
+                                                        {{-- REFAKTORISASI: Kestabilan ID parameter rute preview, download & destroy dokumen terbit --}}
+                                                        <a href="{{ route('bimtek.sertifikat.preview', [$bimtek->id, $data['sertifikat']->user_id ?? $data['sertifikat']]) }}" target="_blank" rel="noopener" class="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Pratinjau Sertifikat">
+                                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                            </svg>
+                                                        </a>
                                                         <a href="{{ route('bimtek.sertifikat.download', [$bimtek->id, $data['sertifikat']->user_id ?? $data['sertifikat']]) }}" class="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors" title="Unduh Berkas">
                                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>

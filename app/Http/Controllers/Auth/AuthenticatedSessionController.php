@@ -46,10 +46,18 @@ class AuthenticatedSessionController extends Controller
             if ($bimtek && $bimtek->isRegistrationOpen()) {
                 $user = Auth::user();
 
+                if (! $user->isPesertaEksternal()) {
+                    return redirect()
+                        ->route('dashboard')
+                        ->with('error', 'Registrasi melalui undangan hanya tersedia untuk peserta eksternal.');
+                }
+
                 $isParticipant = DB::table('bimtek_pesertas')
                     ->where('bimtek_id', $bimtek->id)
                     ->where('user_id', $user->id)
                     ->exists();
+
+                $participantExists = $isParticipant;
 
                 if (! $isParticipant) {
                     DB::table('bimtek_pesertas')->insert([
@@ -69,7 +77,18 @@ class AuthenticatedSessionController extends Controller
                     ->where('user_id', $user->id)
                     ->value('status_verifikasi');
 
-                if ($bimtek->butuh_verifikasi_dokumen && $status !== 'verified') {
+                $hasUploadedDocument = DB::table('dokumen_persyaratan_peserta')
+                    ->where('bimtek_id', $bimtek->id)
+                    ->where('user_id', $user->id)
+                    ->exists();
+
+                if ($participantExists && ($status !== 'invited' || $hasUploadedDocument)) {
+                    return redirect()
+                        ->route('dashboard')
+                        ->with('info', 'Anda sudah terdaftar pada kegiatan ini.');
+                }
+
+                if ($bimtek->butuh_verifikasi_dokumen && $status === 'invited') {
                     return redirect()
                         ->route('bimtek.verifikasi-dokumen.upload-form', $bimtek->id)
                         ->with('success', 'Akun berhasil dihubungkan ke bimtek.');

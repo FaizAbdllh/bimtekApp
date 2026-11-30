@@ -531,6 +531,10 @@ class TugasController extends Controller
      */
     protected function ensureHasTugas(Bimtek $bimtek): void
     {
+        if ($bimtek->status === 'dibatalkan') {
+            abort(403, 'Fitur penugasan tidak tersedia karena bimtek telah dibatalkan.');
+        }
+
         if (! $bimtek->has_tugas) {
             abort(404, 'Fitur Tugas dinonaktifkan untuk bimtek ini.');
         }

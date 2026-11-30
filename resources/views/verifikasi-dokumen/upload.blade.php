@@ -95,7 +95,21 @@
             </div>
         </div>
 
-        {{-- Daftar Formulir Unggahan Dinamis Berdasarkan Tabel syarat_dokumens --}}
+        @if($errors->any())
+            <div class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+                <p class="font-semibold">Dokumen belum berhasil diunggah. Silakan pilih kembali file dan perbaiki kesalahan berikut:</p>
+                <ul class="mt-2 list-disc pl-5">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form action="{{ route('bimtek.verifikasi-dokumen.upload', $bimtek->id) }}" method="POST" enctype="multipart/form-data">
+        @csrf
+        @php $canUploadDokumen = false; @endphp
+        {{-- Daftar dokumen persyaratan --}}
         @foreach($syaratDokumens as $syarat)
             @php
                 $dokumen = $dokumenMap[$syarat->id] ?? null;
@@ -173,35 +187,33 @@
 
                     {{-- Tampilkan form unggah ulang jika dokumen belum ada atau ditolak panitia --}}
                     @if(!$dokumen || $dokumen->status === 'rejected')
-                        <form action="{{ route('bimtek.verifikasi-dokumen.upload', $bimtek->id) }}" method="POST" enctype="multipart/form-data" class="space-y-5">
-                            @csrf
-                            {{-- 💡 Menggunakan ID syarat dokumen sesuai validasi Controller --}}
-                            <input type="hidden" name="syarat_dokumen_id" value="{{ $syarat->id }}">
-
-                            <div>
-                                <label class="block text-sm font-semibold text-gray-700">
-                                    {{ $dokumen ? 'Unggah Perbaikan / Revisi Berkas Baru' : 'Pilih Berkas Lampiran' }} <span class="text-red-500">*</span>
-                                </label>
-                                <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required
-                                       class="mt-1 block w-full text-sm text-gray-700 rounded-lg border border-gray-300 @error('file') border-red-500 @enderror bg-white shadow-sm cursor-pointer focus:border-primary-500 focus:ring-primary-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary-100 file:text-primary-800 hover:file:bg-primary-200 file:cursor-pointer file:transition-colors">
-                                <p class="mt-1 text-xs text-gray-500">PDF, JPG, JPEG, atau PNG. Maksimal 5 MB.</p>
-                                @error('file')
-                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <button type="submit"
-                                    class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 text-white hover:bg-primary-800 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
-                                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
-                                </svg>
-                                Unggah Berkas
-                            </button>
-                        </form>
+                        @php $canUploadDokumen = true; @endphp
+                        <div>
+                            <label for="dokumen-{{ $syarat->id }}" class="block text-sm font-semibold text-gray-700">
+                                {{ $dokumen ? 'Unggah Perbaikan / Revisi Berkas Baru' : 'Pilih Berkas Lampiran' }}
+                            </label>
+                            <input type="file" id="dokumen-{{ $syarat->id }}" name="dokumen[{{ $syarat->id }}]" accept=".pdf,.jpg,.jpeg,.png"
+                                   class="mt-1 block w-full text-sm text-gray-700 rounded-lg border border-gray-300 @error('dokumen.'.$syarat->id) border-red-500 @enderror bg-white shadow-sm cursor-pointer focus:border-primary-500 focus:ring-primary-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary-100 file:text-primary-800 hover:file:bg-primary-200 file:cursor-pointer file:transition-colors">
+                            <p class="mt-1 text-xs text-gray-500">PDF, JPG, JPEG, atau PNG. Maksimal 5 MB.</p>
+                            @error('dokumen.'.$syarat->id)
+                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
                     @endif
                 </div>
             </div>
         @endforeach
+        @if($canUploadDokumen)
+            <p class="mb-3 text-sm text-gray-600">Pilih satu atau beberapa file, lalu unggah bersamaan.</p>
+            <button type="submit"
+                    class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 text-white hover:bg-primary-800 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                </svg>
+                Unggah Berkas Terpilih
+            </button>
+        @endif
+        </form>
 
     </div>
 </x-app-layout>

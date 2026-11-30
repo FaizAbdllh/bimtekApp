@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Illuminate\Validation\Rule;
 
@@ -23,6 +24,8 @@ class VerifikasiDokumenController extends Controller
      */
     public function uploadForm(Bimtek $bimtek): View
     {
+        $this->ensureDocumentVerificationEnabled($bimtek);
+
         $user = Auth::user();
 
         $isPeserta = $bimtek->peserta()->where('user_id', $user->id)->exists();
@@ -53,10 +56,12 @@ class VerifikasiDokumenController extends Controller
     }
 
     /**
-     * Simpan file berkas yang diunggah ulang oleh peserta (revisi/perbaikan).
+     * Simpan dokumen persyaratan yang diunggah oleh peserta.
      */
     public function upload(Request $request, Bimtek $bimtek): RedirectResponse
     {
+        $this->ensureDocumentVerificationEnabled($bimtek);
+
         $user = Auth::user();
         $isPeserta = $bimtek->peserta()
             ->where('user_id', $user->id)
@@ -66,46 +71,72 @@ class VerifikasiDokumenController extends Controller
             abort(403, 'Anda bukan peserta resmi dari kegiatan bimtek ini.');
         }
 
-        $validated = $request->validate([
-            'syarat_dokumen_id' => [
-                'required',
-                Rule::exists('syarat_dokumens', 'id')
-                    ->where(fn ($query) => $query->where('bimtek_id', $bimtek->id)),
-            ],
-            'file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
-        ], [
-            'file.max' => 'Ukuran file maksimal 5MB.',
-            'file.mimes' => 'File harus berformat PDF, JPG, atau PNG.',
-        ]);
+        $syaratRule = Rule::exists('syarat_dokumens', 'id')
+            ->where(fn ($query) => $query->where('bimtek_id', $bimtek->id));
+        $fileRule = 'required|file|mimes:pdf,jpg,jpeg,png|max:5120';
 
-        $syaratId = $validated['syarat_dokumen_id'];
+        if ($request->has('syarat_dokumen_id') || $request->hasFile('file')) {
+            $validated = $request->validate([
+                'syarat_dokumen_id' => ['required', $syaratRule],
+                'file' => $fileRule,
+            ], [
+                'file.max' => 'Ukuran file maksimal 5MB.',
+                'file.mimes' => 'File harus berformat PDF, JPG, atau PNG.',
+            ]);
+            $files = [$validated['syarat_dokumen_id'] => $validated['file']];
+        } else {
+            $input = $request->all();
+            if (isset($input['dokumen']) && is_array($input['dokumen'])) {
+                $input['dokumen'] = array_filter($input['dokumen'], fn ($file) => $file !== null);
+            }
 
-        $oldDokumen = DokumenPersyaratanPeserta::where('bimtek_id', $bimtek->id)
-            ->where('user_id', $user->id)
-            ->where('syarat_dokumen_id', $syaratId)
-            ->first();
+            $validated = Validator::make($input, [
+                'dokumen' => 'required|array|min:1',
+                'dokumen.*' => $fileRule,
+            ], [
+                'dokumen.required' => 'Pilih setidaknya satu dokumen untuk diunggah.',
+                'dokumen.*.max' => 'Ukuran file maksimal 5MB.',
+                'dokumen.*.mimes' => 'File harus berformat PDF, JPG, atau PNG.',
+            ])->validate();
+            $files = $validated['dokumen'];
 
-        if ($oldDokumen) {
-            Storage::disk('public')->delete($oldDokumen->file_path);
+            Validator::make(['syarat_dokumen_ids' => array_keys($files)], [
+                'syarat_dokumen_ids.*' => ['required', $syaratRule],
+            ], [
+                'syarat_dokumen_ids.*.exists' => 'Dokumen yang dipilih tidak sesuai dengan kegiatan ini.',
+            ])->validate();
         }
 
-        $file = $request->file('file');
-        $fileName = time().'_rev_'.$user->id.'.'.$file->getClientOriginalExtension();
-        $filePath = $file->storeAs("dokumen-persyaratan/{$bimtek->id}", $fileName, 'public');
+        foreach ($files as $syaratId => $file) {
+            $oldDokumen = DokumenPersyaratanPeserta::where('bimtek_id', $bimtek->id)
+                ->where('user_id', $user->id)
+                ->where('syarat_dokumen_id', $syaratId)
+                ->first();
+            $oldPath = $oldDokumen?->file_path;
 
-        DokumenPersyaratanPeserta::updateOrCreate(
-            [
-                'bimtek_id' => $bimtek->id,
-                'user_id' => $user->id,
-                'syarat_dokumen_id' => $syaratId,
-            ],
-            [
-                'file_path' => $filePath,
-                'file_name' => $file->getClientOriginalName(),
-                'status' => 'pending',
-                'uploaded_at' => now(),
-            ]
-        );
+            $filePath = $file->store("dokumen-persyaratan/{$bimtek->id}", 'public');
+            if ($filePath === false) {
+                abort(500, 'Gagal menyimpan dokumen. Silakan coba lagi.');
+            }
+
+            DokumenPersyaratanPeserta::updateOrCreate(
+                [
+                    'bimtek_id' => $bimtek->id,
+                    'user_id' => $user->id,
+                    'syarat_dokumen_id' => $syaratId,
+                ],
+                [
+                    'file_path' => $filePath,
+                    'file_name' => $file->getClientOriginalName(),
+                    'status' => 'pending',
+                    'uploaded_at' => now(),
+                ]
+            );
+
+            if ($oldPath && ! DokumenPersyaratanPeserta::where('file_path', $oldPath)->exists()) {
+                Storage::disk('public')->delete($oldPath);
+            }
+        }
 
         DB::table('bimtek_pesertas')
             ->where('bimtek_id', $bimtek->id)
@@ -115,7 +146,7 @@ class VerifikasiDokumenController extends Controller
 
         return redirect()
             ->route('bimtek.verifikasi-dokumen.upload-form', $bimtek->id)
-            ->with('success', "Dokumen revisi berhasil diunggah. Menunggu pemeriksaan panitia.");
+            ->with('success', 'Dokumen berhasil diunggah. Menunggu pemeriksaan panitia.');
     }
 
     /**
@@ -124,6 +155,7 @@ class VerifikasiDokumenController extends Controller
     public function index(Bimtek $bimtek): View
     {
         $this->authorizePicPanitia($bimtek);
+        $this->ensureDocumentVerificationEnabled($bimtek);
         
         $syaratDokumens = $bimtek->syaratDokumens;
 
@@ -156,6 +188,7 @@ class VerifikasiDokumenController extends Controller
     public function approve(Request $request, Bimtek $bimtek, string $userId, string $syaratId): RedirectResponse
     {
         $this->authorizePicPanitia($bimtek);
+        $this->ensureDocumentVerificationEnabled($bimtek);
 
         $dokumen = DokumenPersyaratanPeserta::where('bimtek_id', $bimtek->id)
             ->where('user_id', $userId)
@@ -181,6 +214,7 @@ class VerifikasiDokumenController extends Controller
     public function reject(Request $request, Bimtek $bimtek, string $userId, string $syaratId): RedirectResponse
     {
         $this->authorizePicPanitia($bimtek);
+        $this->ensureDocumentVerificationEnabled($bimtek);
 
         $validated = $request->validate([
             'catatan_verifikasi' => 'required|string|max:1000',
@@ -290,6 +324,8 @@ class VerifikasiDokumenController extends Controller
      */
     public function download(Bimtek $bimtek, string $userId, string $syaratId)
     {
+        $this->ensureDocumentVerificationEnabled($bimtek);
+
         $user = Auth::user();
         $isPicPanitia = $bimtek->pic_user_id === $user->id || $bimtek->panitia()->where('user_id', $user->id)->exists();
         $isOwner = $userId === (string) $user->id;
@@ -307,10 +343,12 @@ class VerifikasiDokumenController extends Controller
     }
 
     /**
-     * Fitur Pratinjau Berkas Persyaratan (Khusus format berkas PDF).
+     * Pratinjau berkas persyaratan PDF atau gambar.
      */
     public function preview(Bimtek $bimtek, string $userId, string $syaratId)
     {
+        $this->ensureDocumentVerificationEnabled($bimtek);
+
         $user = Auth::user();
         $isPicPanitia = $bimtek->pic_user_id === $user->id || $bimtek->panitia()->where('user_id', $user->id)->exists();
         $isOwner = $userId === (string) $user->id;
@@ -327,16 +365,14 @@ class VerifikasiDokumenController extends Controller
         $filePath = Storage::disk('public')->path($dokumen->file_path);
         $mimeType = Storage::disk('public')->mimeType($dokumen->file_path);
 
-        if ($mimeType !== 'application/pdf') {
-            return redirect()->route('bimtek.verifikasi-dokumen.download', [
-                'bimtek' => $bimtek->id, 'userId' => $userId, 'syaratId' => $syaratId
-            ])->with('info', 'Format berkas non-PDF hanya mendukung opsi unduh langsung.');
+        if (! in_array($mimeType, ['application/pdf', 'image/jpeg', 'image/png'], true)) {
+            abort(415, 'Format berkas tidak mendukung pratinjau. Silakan gunakan tombol unduh.');
         }
 
         return response()->file($filePath, [
             'Content-Type' => $mimeType,
-            'Content-Disposition' => 'inline; filename="'.$dokumen->file_name.'"',
-        ]);
+            'X-Content-Type-Options' => 'nosniff',
+        ])->setContentDisposition('inline', $dokumen->file_name);
     }
 
     protected function authorizePicPanitia(Bimtek $bimtek): void
@@ -347,6 +383,13 @@ class VerifikasiDokumenController extends Controller
 
         if (! $isPic && ! $isPanitia) {
             abort(403, 'Wewenang terbatas! Modul ini dikunci khusus bagi PIC atau jajaran Panitia Pokja.');
+        }
+    }
+
+    protected function ensureDocumentVerificationEnabled(Bimtek $bimtek): void
+    {
+        if (! $bimtek->isEksternal() || ! $bimtek->butuh_verifikasi_dokumen) {
+            abort(403, 'Verifikasi dokumen hanya tersedia untuk kegiatan eksternal yang mengaktifkan pemeriksaan berkas.');
         }
     }
 }

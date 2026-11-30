@@ -112,7 +112,7 @@
 
                                     {{-- Tombol Aksi Tunggal Terpusat --}}
                                     <td class="px-6 py-4 text-right align-middle">
-                                        <button type="button" x-data @click="$dispatch('open-modal', 'panel-verifikasi-{{ $item['user']->id }}')" 
+                                        <button type="button" x-data @click.stop="$dispatch('open-modal', 'panel-verifikasi-{{ $item['user']->id }}')"
                                                 class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                                             
                                             Periksa
@@ -140,7 +140,7 @@
 
     {{-- MODUL EKSEKUSI: PERBAIKAN maxWidth="2xl" --}}
     @foreach($pesertaList as $item)
-        <x-modal name="panel-verifikasi-{{ $item['user']->id }}" :show="(int) session('open_modal') === (int) $item['user']->id" maxWidth="2xl">
+        <x-modal name="panel-verifikasi-{{ $item['user']->id }}" :show="(string) session('open_modal') === (string) $item['user']->id" maxWidth="2xl">
             <div class="bg-gray-50 overflow-hidden rounded-xl">
                 
                 {{-- Modal Header --}}
@@ -149,7 +149,7 @@
                         <h2 class="text-lg font-bold text-gray-800">Panel Tinjauan Kelayakan Dokumen</h2>
                         <p class="text-sm text-gray-500 mt-1">Pemohon: <span class="font-medium text-gray-900">{{ $item['user']->name }}</span></p>
                     </div>
-                    <button type="button" x-on:click="$dispatch('close')" title="Tutup" class="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors">
+                    <button type="button" x-on:click.stop="$dispatch('close')" title="Tutup" class="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
@@ -194,7 +194,7 @@
                                            target="_blank" rel="noopener" 
                                            class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                                             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                            Pratinjau PDF
+                                            Pratinjau
                                         </a>
                                         <a href="{{ route('bimtek.verifikasi-dokumen.download', ['bimtek' => $bimtek->id, 'userId' => $item['user']->id, 'syaratId' => $syarat->id]) }}" 
                                            class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">

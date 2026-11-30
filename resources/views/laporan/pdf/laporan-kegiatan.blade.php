@@ -220,6 +220,10 @@
             <div class="label">Total Materi</div>
         </div>
         <div class="stat-box">
+            <div class="number">{{ $totalSertifikat }}</div>
+            <div class="label">Sertifikat Terbit</div>
+        </div>
+        <div class="stat-box">
             <div class="number">{{ $avgKehadiran }}%</div>
             <div class="label">Rata-rata Kehadiran</div>
         </div>

@@ -50,6 +50,11 @@
                 </svg>
                 <div>
                     <span class="font-semibold">Status Alur Birokrasi:</span> {{ $statusLabels[$pengajuan->status] ?? $pengajuan->status }}
+                    @if($pengajuan->kepala_approved_at)
+                        <p class="mt-1 text-xs text-gray-600">
+                            Disetujui Kepala pada {{ $pengajuan->kepala_approved_at->format('d M Y, H:i') }} WIB
+                        </p>
+                    @endif
                 </div>
             </div>
 

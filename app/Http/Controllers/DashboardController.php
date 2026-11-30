@@ -125,12 +125,21 @@ class DashboardController extends Controller
             ")
             ->first();
 
-        // 4. Cegah Penghitungan Ganda PIC & Panitia:
-        // Menggunakan distinct relasi (jika PIC ATAU menjadi bagian dari Panitia, hitung 1 kali saja)
-        $bimtekSayaCount = Bimtek::where('pic_user_id', $user->id)
-            ->orWhereHas('panitia', function ($query) use ($user) {
-                $query->where('users.id', $user->id);
-            })->count();
+        // Satu akun internal dapat terlibat sebagai PIC, panitia, dan peserta.
+        $involvedBimteks = Bimtek::query()
+            ->where(function ($query) use ($user) {
+                $query->where('pic_user_id', $user->id)
+                    ->orWhereHas('panitia', fn ($panitia) => $panitia->where('users.id', $user->id))
+                    ->orWhereHas('peserta', fn ($peserta) => $peserta->where('users.id', $user->id));
+            });
+
+        $bimtekSayaCount = (clone $involvedBimteks)->count();
+        $bimtekAktif = (clone $involvedBimteks)
+            ->with(['panitia', 'peserta'])
+            ->whereIn('status', ['persiapan', 'registrasi', 'persiapan_selesai', 'berlangsung'])
+            ->latest()
+            ->take(5)
+            ->get();
 
         $bimtekPicCount = $user->bimteksSebagaiPic()->count();
 
@@ -139,8 +148,9 @@ class DashboardController extends Controller
             'pengajuanDisetujui' => (int) ($pengajuanStats->disetujui ?? 0),
             'bimtekSaya' => $bimtekSayaCount,
             'bimtekSebagaiPic' => $bimtekPicCount,
+            'bimtekDiikuti' => $user->bimteksSebagaiPeserta()->count(),
             'recentPengajuan' => Bimtek::where('pic_user_id', $user->id)->latest()->take(5)->get(),
-            'bimtekAktif' => $user->bimteksSebagaiPanitia()->where('status', 'berlangsung')->latest()->take(5)->get(),
+            'bimtekAktif' => $bimtekAktif,
         ];
     }
 

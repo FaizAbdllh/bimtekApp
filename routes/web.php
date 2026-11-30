@@ -118,6 +118,8 @@ Route::middleware(['auth'])->prefix('bimtek')->name('bimtek.')->group(function (
     Route::get('/{bimtek}/preview-draft', [BimtekController::class, 'previewDraft'])->name('preview-draft');
     Route::get('/{bimtek}/download-draft', [BimtekController::class, 'downloadDraft'])->name('download-draft');
     Route::patch('/{bimtek}/toggle-tugas', [BimtekController::class, 'toggleTugas'])->name('toggle-tugas');
+    Route::patch('/{bimtek}/kriteria-tugas', [BimtekController::class, 'updateKriteriaTugas'])->name('kriteria-tugas');
+    Route::patch('/{bimtek}/toggle-materi', [BimtekController::class, 'toggleMateri'])->name('toggle-materi');
     Route::patch('/{bimtek}/toggle-sertifikat', [BimtekController::class, 'toggleSertifikat'])->name('toggle-sertifikat');
     Route::get('/{bimtek}/edit', [BimtekController::class, 'edit'])->name('edit');
     Route::put('/{bimtek}', [BimtekController::class, 'update'])->name('update');
@@ -193,6 +195,7 @@ Route::middleware(['auth'])->prefix('bimtek')->name('bimtek.')->group(function (
         Route::patch('/{bimtek}/absensi/{sesi}/toggle-status', [AbsensiController::class, 'toggleStatus'])->name('absensi.toggle-status');
         Route::post('/{bimtek}/absensi/{sesi}/tambah-kehadiran', [AbsensiController::class, 'tambahKehadiran'])->name('absensi.tambah-kehadiran');
         Route::delete('/{bimtek}/absensi/{sesi}/kehadiran/{user}', [AbsensiController::class, 'hapusKehadiran'])->name('absensi.delete-record');
+        Route::get('/{bimtek}/absensi/{sesi}/kehadiran/{user}/bukti', [AbsensiController::class, 'lihatBukti'])->name('absensi.view-proof');
         Route::get('/{bimtek}/absensi/{sesi}/qr', [AbsensiController::class, 'showQr'])->name('absensi.qr');
         Route::get('/{bimtek}/absensi/{sesi}/scan', [AbsensiController::class, 'scanInterface'])->name('absensi.scan-interface');
         Route::post('/{bimtek}/absensi/{sesi}/scan', [AbsensiController::class, 'scanQr'])->name('absensi.scan-qr');

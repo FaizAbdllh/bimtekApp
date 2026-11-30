@@ -366,6 +366,21 @@
 
                                                 @endif
 
+                                                @if($isPeserta && in_array($sesi->id, $userAttendances))
+                                                    @php
+                                                        $myAttendanceProof = \App\Models\AbsensiPeserta::where('sesi_absensi_id', $sesi->id)
+                                                            ->where('user_id', auth()->id())
+                                                            ->value('bukti_hadir_online_path');
+                                                    @endphp
+                                                    @if($myAttendanceProof)
+                                                        <a href="{{ route('bimtek.absensi.view-proof', [$bimtek->id, $sesi->id, auth()->id()]) }}"
+                                                            target="_blank" rel="noopener"
+                                                            class="text-sm font-medium text-primary-600 hover:text-primary-800 transition-colors">
+                                                            Lihat Bukti Saya
+                                                        </a>
+                                                    @endif
+                                                @endif
+
                                                 {{-- Tombol Detail Record --}}
                                                 {{-- REFAKTORISASI: Kestabilan array binding ID parameter rute --}}
                                                 <a href="{{ route('bimtek.absensi.show', [$bimtek->id, $sesi->id]) }}"
@@ -385,12 +400,12 @@
                                                         @if($sesi->isOpen())
                                                             <button type="submit"
                                                                 class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
-                                                                Kunci Gerbang
+                                                                Kunci Sesi
                                                             </button>
                                                         @else
                                                             <button type="submit"
                                                                 class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 text-white hover:bg-primary-800 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
-                                                                Buka Gerbang
+                                                                Buka Sesi
                                                             </button>
                                                         @endif
                                                     </form>

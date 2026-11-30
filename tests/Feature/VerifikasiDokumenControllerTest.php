@@ -133,6 +133,115 @@ class VerifikasiDokumenControllerTest extends TestCase
     }
 
     #[Test]
+    public function peserta_can_upload_multiple_documents_together_without_file_collisions()
+    {
+        $response = $this->actingAs($this->peserta)
+            ->post(route('bimtek.verifikasi-dokumen.upload', $this->bimtek), [
+                'dokumen' => [
+                    $this->suratTugas->id => UploadedFile::fake()->createWithContent('surat.pdf', "%PDF-1.4\nsurat"),
+                    $this->sppd->id => UploadedFile::fake()->createWithContent('sppd.pdf', "%PDF-1.4\nsppd"),
+                ],
+            ]);
+
+        $response->assertRedirect(route('bimtek.verifikasi-dokumen.upload-form', $this->bimtek))
+            ->assertSessionHasNoErrors();
+
+        $documents = DokumenPersyaratanPeserta::where('bimtek_id', $this->bimtek->id)
+            ->where('user_id', $this->peserta->id)
+            ->get()->keyBy('syarat_dokumen_id');
+
+        $this->assertCount(2, $documents);
+        $this->assertNotSame($documents[$this->suratTugas->id]->file_path, $documents[$this->sppd->id]->file_path);
+        $this->assertSame("%PDF-1.4\nsurat", Storage::disk('public')->get($documents[$this->suratTugas->id]->file_path));
+        $this->assertSame("%PDF-1.4\nsppd", Storage::disk('public')->get($documents[$this->sppd->id]->file_path));
+    }
+
+    #[Test]
+    public function upload_form_groups_document_inputs_in_one_form()
+    {
+        $response = $this->actingAs($this->peserta)
+            ->get(route('bimtek.verifikasi-dokumen.upload-form', $this->bimtek));
+
+        $response->assertOk()
+            ->assertSee('name="dokumen['.$this->suratTugas->id.']"', false)
+            ->assertSee('name="dokumen['.$this->sppd->id.']"', false)
+            ->assertSee('Unggah Berkas Terpilih');
+        $this->assertSame(1, substr_count($response->getContent(), 'action="'.route('bimtek.verifikasi-dokumen.upload', $this->bimtek).'"'));
+    }
+
+    #[Test]
+    public function upload_requires_at_least_one_selected_document()
+    {
+        $this->actingAs($this->peserta)
+            ->post(route('bimtek.verifikasi-dokumen.upload', $this->bimtek), [
+                'dokumen' => [
+                    $this->suratTugas->id => null,
+                    $this->sppd->id => null,
+                ],
+            ])
+            ->assertSessionHasErrors('dokumen');
+
+        $this->assertDatabaseCount('dokumen_persyaratan_peserta', 0);
+    }
+
+    #[Test]
+    public function peserta_can_upload_one_document_without_selecting_the_other()
+    {
+        $this->actingAs($this->peserta)
+            ->post(route('bimtek.verifikasi-dokumen.upload', $this->bimtek), [
+                'dokumen' => [
+                    $this->suratTugas->id => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf'),
+                    $this->sppd->id => null,
+                ],
+            ])
+            ->assertRedirect(route('bimtek.verifikasi-dokumen.upload-form', $this->bimtek))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('dokumen_persyaratan_peserta', 1);
+        $this->assertDatabaseHas('dokumen_persyaratan_peserta', [
+            'bimtek_id' => $this->bimtek->id,
+            'user_id' => $this->peserta->id,
+            'syarat_dokumen_id' => $this->suratTugas->id,
+        ]);
+    }
+
+    #[Test]
+    public function multiple_upload_validates_all_files_before_saving()
+    {
+        $this->actingAs($this->peserta)
+            ->post(route('bimtek.verifikasi-dokumen.upload', $this->bimtek), [
+                'dokumen' => [
+                    $this->suratTugas->id => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf'),
+                    $this->sppd->id => UploadedFile::fake()->create('invalid.exe', 100),
+                ],
+            ])
+            ->assertSessionHasErrors('dokumen.'.$this->sppd->id);
+
+        $this->assertDatabaseCount('dokumen_persyaratan_peserta', 0);
+    }
+
+    #[Test]
+    public function multiple_upload_rejects_requirements_from_another_bimtek()
+    {
+        $otherBimtek = Bimtek::factory()->create();
+        $otherSyarat = SyaratDokumen::create([
+            'bimtek_id' => $otherBimtek->id,
+            'nama_dokumen' => 'Dokumen lain',
+        ]);
+
+        $this->actingAs($this->peserta)
+            ->post(route('bimtek.verifikasi-dokumen.upload', $this->bimtek), [
+                'dokumen' => [
+                    $this->suratTugas->id => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf'),
+                    $otherSyarat->id => UploadedFile::fake()->create('lain.pdf', 100, 'application/pdf'),
+                ],
+            ])
+            ->assertSessionHasErrors('syarat_dokumen_ids.1');
+
+        $this->assertDatabaseCount('dokumen_persyaratan_peserta', 0);
+    }
+
+    #[Test]
     public function upload_validates_file_type()
     {
         $file = UploadedFile::fake()->create('malware.exe', 100);
@@ -180,6 +289,24 @@ class VerifikasiDokumenControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('verifikasi-dokumen.index');
+    }
+
+    #[Test]
+    public function verification_dashboard_opens_only_the_requested_participant_modal(): void
+    {
+        $otherPeserta = User::factory()->create(['role_id' => $this->rolePeserta->id]);
+        $this->bimtek->peserta()->attach($otherPeserta->id, [
+            'status_verifikasi' => 'pending',
+            'notified_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->pic)
+            ->withSession(['open_modal' => $this->peserta->id])
+            ->get(route('bimtek.verifikasi-dokumen.index', $this->bimtek));
+
+        $response->assertOk();
+        $this->assertSame(1, substr_count($response->getContent(), 'show: true'));
+        $this->assertSame(1, substr_count($response->getContent(), 'show: false'));
     }
 
     #[Test]
@@ -346,6 +473,57 @@ class VerifikasiDokumenControllerTest extends TestCase
 
         $dokumen->refresh();
         $this->assertEquals('pending', $dokumen->status); // Status unchanged
+    }
+
+    #[Test]
+    public function pic_can_preview_pdf_inline_and_download_it_separately()
+    {
+        Storage::disk('public')->put('test/doc.pdf', "%PDF-1.4\n%%EOF\n");
+        DokumenPersyaratanPeserta::create([
+            'bimtek_id' => $this->bimtek->id,
+            'user_id' => $this->peserta->id,
+            'syarat_dokumen_id' => $this->suratTugas->id,
+            'file_path' => 'test/doc.pdf',
+            'file_name' => 'surat_tugas.pdf',
+            'status' => 'pending',
+            'uploaded_at' => now(),
+        ]);
+
+        $params = [$this->bimtek, $this->peserta->id, $this->suratTugas->id];
+
+        $this->actingAs($this->pic)
+            ->get(route('bimtek.verifikasi-dokumen.preview', $params))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename=surat_tugas.pdf')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->actingAs($this->pic)
+            ->get(route('bimtek.verifikasi-dokumen.download', $params))
+            ->assertOk()
+            ->assertDownload('surat_tugas.pdf');
+    }
+
+    #[Test]
+    public function uploaded_image_can_be_previewed_inline()
+    {
+        $image = UploadedFile::fake()->image('surat_tugas.png');
+        $path = $image->storeAs('test', 'doc.png', 'public');
+        DokumenPersyaratanPeserta::create([
+            'bimtek_id' => $this->bimtek->id,
+            'user_id' => $this->peserta->id,
+            'syarat_dokumen_id' => $this->suratTugas->id,
+            'file_path' => $path,
+            'file_name' => 'surat_tugas.png',
+            'status' => 'pending',
+            'uploaded_at' => now(),
+        ]);
+
+        $this->actingAs($this->pic)
+            ->get(route('bimtek.verifikasi-dokumen.preview', [$this->bimtek, $this->peserta->id, $this->suratTugas->id]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Content-Disposition', 'inline; filename=surat_tugas.png');
     }
 
     #[Test]

@@ -17,6 +17,7 @@ class MateriController extends Controller
      */
     public function index(Bimtek $bimtek): View
     {
+        $this->ensureMaterialsEnabled($bimtek);
         $this->authorizeAccess($bimtek);
 
         $bimtek->load(['materis' => function ($q) {
@@ -48,6 +49,7 @@ class MateriController extends Controller
      */
     public function create(Bimtek $bimtek): View
     {
+        $this->ensureMaterialsEnabled($bimtek);
         $this->authorizeManage($bimtek);
 
         $tipeOptions = [
@@ -65,10 +67,12 @@ class MateriController extends Controller
     {
         $this->authorizeManage($bimtek);
 
+        $this->ensureMaterialsEnabled($bimtek);
+
         $validated = $request->validate([
             'judul' => 'required|string|max:255',
             'tipe' => 'required|in:materi,panduan',
-            'file' => 'required|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar|max:20480',
+            'file' => 'bail|required|file|max:20480|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar',
         ], [
             'judul.required' => 'Judul materi wajib diisi.',
             'tipe.required' => 'Tipe materi wajib dipilih.',
@@ -97,6 +101,7 @@ class MateriController extends Controller
      */
     public function edit(Bimtek $bimtek, Materi $materi): View
     {
+        $this->ensureMaterialsEnabled($bimtek);
         $this->authorizeManage($bimtek);
         $this->ensureMateriOwnership($bimtek, $materi);
 
@@ -113,13 +118,14 @@ class MateriController extends Controller
      */
     public function update(Request $request, Bimtek $bimtek, Materi $materi): RedirectResponse
     {
+        $this->ensureMaterialsEnabled($bimtek);
         $this->authorizeManage($bimtek);
         $this->ensureMateriOwnership($bimtek, $materi);
 
         $validated = $request->validate([
             'judul' => 'required|string|max:255',
             'tipe' => 'required|in:materi,panduan',
-            'file' => 'nullable|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar|max:20480',
+            'file' => 'bail|nullable|file|max:20480|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar',
         ], [
             'judul.required' => 'Judul materi wajib diisi.',
             'tipe.required' => 'Tipe materi wajib dipilih.',
@@ -149,6 +155,7 @@ class MateriController extends Controller
      */
     public function destroy(Bimtek $bimtek, Materi $materi): RedirectResponse
     {
+        $this->ensureMaterialsEnabled($bimtek);
         $this->authorizeManage($bimtek);
         $this->ensureMateriOwnership($bimtek, $materi);
 
@@ -169,6 +176,7 @@ class MateriController extends Controller
      */
     public function download(Bimtek $bimtek, Materi $materi)
     {
+        $this->ensureMaterialsEnabled($bimtek);
         $this->authorizeAccess($bimtek);
         $this->ensureMateriOwnership($bimtek, $materi);
 
@@ -184,6 +192,7 @@ class MateriController extends Controller
      */
     public function preview(Bimtek $bimtek, Materi $materi)
     {
+        $this->ensureMaterialsEnabled($bimtek);
         $this->authorizeAccess($bimtek);
         $this->ensureMateriOwnership($bimtek, $materi);
 
@@ -246,6 +255,10 @@ class MateriController extends Controller
     {
         $user = Auth::user();
 
+        if ($bimtek->isLocked()) {
+            abort(403, 'Materi tidak dapat diubah karena Bimtek telah dikunci.');
+        }
+
         // Only PIC or Panitia can manage materi
         $isPic = $bimtek->pic_user_id === $user->id;
         $isPanitia = $bimtek->panitia()->where('users.id', $user->id)->exists();
@@ -265,7 +278,7 @@ class MateriController extends Controller
         $isPic = $bimtek->pic_user_id === $user->id;
         $isPanitia = $bimtek->panitia()->where('users.id', $user->id)->exists();
 
-        return $isPic || $isPanitia;
+        return ! $bimtek->isLocked() && ($isPic || $isPanitia);
     }
 
     /**
@@ -283,6 +296,13 @@ class MateriController extends Controller
     {
         if ($materi->bimtek_id !== $bimtek->id) {
             abort(404, 'Materi tidak ditemukan.');
+        }
+    }
+
+    protected function ensureMaterialsEnabled(Bimtek $bimtek): void
+    {
+        if (! $bimtek->has_materi) {
+            abort(403, 'Modul materi tidak digunakan pada kegiatan ini.');
         }
     }
 }

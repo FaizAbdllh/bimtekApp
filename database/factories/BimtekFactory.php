@@ -37,6 +37,7 @@ class BimtekFactory extends Factory
             'syarat_tugas_persen' => 70,
             'syarat_tugas_wajib' => false,
             'butuh_verifikasi_dokumen' => false,
+            'has_materi' => true,
             'has_tugas' => false,
             'has_sertifikat' => false,
         ];

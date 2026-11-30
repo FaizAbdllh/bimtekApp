@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AbsensiPeserta;
 use App\Models\Bimtek;
-use App\Models\PengumpulanTugas;
 use App\Models\Sertifikat;
 use App\Models\User;
 use App\Services\SertifikatTemplateService;
@@ -283,85 +281,7 @@ class SertifikatController extends Controller
      */
     private function getEligibilityData(Bimtek $bimtek): array
     {
-        $data = [];
-        $syaratKehadiran = $bimtek->syarat_kehadiran_persen ?? 80;
-        $syaratTugas = $bimtek->syarat_tugas_persen ?? 70;
-        $syaratTugasWajib = $bimtek->syarat_tugas_wajib ?? false;
-
-        $totalSesi = $bimtek->sesiAbsensis->count();
-        $totalTugas = $bimtek->tugas->count();
-
-        // Pre-load all data to avoid N+1 queries
-        $sesiIds = $bimtek->sesiAbsensis->pluck('id');
-        $tugasIds = $bimtek->tugas->pluck('id');
-        $pesertaIds = $bimtek->peserta->pluck('id');
-
-        $allAttendances = AbsensiPeserta::whereIn('user_id', $pesertaIds)
-            ->whereIn('sesi_absensi_id', $sesiIds)
-            ->get()
-            ->groupBy('user_id')
-            ->map(fn ($items) => $items->count());
-
-        $allSubmissions = PengumpulanTugas::whereIn('user_id', $pesertaIds)
-            ->whereIn('tugas_id', $tugasIds)
-            ->get()
-            ->groupBy('user_id');
-
-        foreach ($bimtek->peserta as $peserta) {
-            // Calculate kehadiran
-            $hadirCount = $allAttendances->get($peserta->id, 0);
-            $persentaseKehadiran = $totalSesi > 0 ? round(($hadirCount / $totalSesi) * 100, 1) : 0;
-            $lulusKehadiran = $persentaseKehadiran >= $syaratKehadiran;
-
-            // Calculate tugas
-            $submissionsByPeserta = $allSubmissions->get($peserta->id, collect());
-            $tugasTerkumpul = $submissionsByPeserta->count();
-            $tugasDinilai = $submissionsByPeserta->whereNotNull('nilai')->count();
-            $rataRataNilaiTugas = $tugasDinilai > 0
-                ? round((float) $submissionsByPeserta->whereNotNull('nilai')->avg('nilai'), 1)
-                : null;
-
-            // Check tugas eligibility
-            $lulusTugas = true;
-            $lulusKelengkapanTugas = true;
-            $lulusNilaiTugas = true;
-            if ($syaratTugasWajib && $totalTugas > 0) {
-                $lulusKelengkapanTugas = $tugasTerkumpul >= $totalTugas;
-                $lulusNilaiTugas = $rataRataNilaiTugas !== null && $rataRataNilaiTugas >= $syaratTugas;
-                $lulusTugas = $lulusKelengkapanTugas && $lulusNilaiTugas;
-            }
-
-            // Overall eligibility
-            $eligible = $lulusKehadiran && $lulusTugas;
-
-            // Check if already has sertifikat
-            $hasSertifikat = $bimtek->sertifikats->where('user_id', $peserta->id)->count() > 0;
-
-            $data[$peserta->id] = [
-                'peserta' => $peserta,
-                'hadir_count' => $hadirCount,
-                'total_sesi' => $totalSesi,
-                'persentase_kehadiran' => $persentaseKehadiran,
-                'lulus_kehadiran' => $lulusKehadiran,
-                'tugas_terkumpul' => $tugasTerkumpul,
-                'tugas_dinilai' => $tugasDinilai,
-                'total_tugas' => $totalTugas,
-                'rata_rata_nilai_tugas' => $rataRataNilaiTugas,
-                'lulus_kelengkapan_tugas' => $lulusKelengkapanTugas,
-                'lulus_nilai_tugas' => $lulusNilaiTugas,
-                'lulus_tugas' => $lulusTugas,
-                'eligible' => $eligible,
-                'has_sertifikat' => $hasSertifikat,
-                'sertifikat' => $bimtek->sertifikats->where('user_id', $peserta->id)->first(),
-            ];
-        }
-
-        // Sort by name
-        uasort($data, function ($a, $b) {
-            return strcmp($a['peserta']->name, $b['peserta']->name);
-        });
-
-        return $data;
+        return $bimtek->getSertifikatEligibilityData();
     }
 
     /**

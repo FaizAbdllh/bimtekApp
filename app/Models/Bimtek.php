@@ -42,6 +42,7 @@ class Bimtek extends Model
         'file_surat_undangan_uploaded_by',
         'file_surat_undangan_uploaded_at',
         'butuh_verifikasi_dokumen',
+        'has_materi',
         'has_tugas',
         'has_sertifikat',
         'syarat_kehadiran_persen',
@@ -64,6 +65,7 @@ class Bimtek extends Model
         'anggaran_disetujui' => 'decimal:2',
         'daftar_pemateri' => 'array',
         'butuh_verifikasi_dokumen' => 'boolean',
+        'has_materi' => 'boolean',
         'has_tugas' => 'boolean',
         'has_sertifikat' => 'boolean',
         'syarat_tugas_wajib' => 'boolean',
@@ -78,7 +80,7 @@ class Bimtek extends Model
         if (! $this->invite_code) {
             return null;
         }
-        
+
         // ✅ PERBAIKAN: Mengarah ke Pintu Masuk / ActivationController yang benar
         return route('register.invite', ['code' => $this->invite_code]);
     }
@@ -88,7 +90,7 @@ class Bimtek extends Model
      */
     public function isRegistrationOpen(): bool
     {
-        if ($this->status !== 'registrasi') {
+        if ($this->status !== 'registrasi' || ! $this->isEksternal()) {
             return false;
         }
 
@@ -132,6 +134,7 @@ class Bimtek extends Model
             ->withPivot('fungsi_panitia')
             ->withTimestamps();
     }
+
     /**
      * Relasi ke tabel syarat_dokumens (One-to-Many)
      */
@@ -140,6 +143,7 @@ class Bimtek extends Model
         // Sesuaikan 'SyaratDokumen' dengan nama Class Model milik tabel syarat_dokumens Anda
         return $this->hasMany(SyaratDokumen::class, 'bimtek_id');
     }
+
     /**
      * Relasi Jembatan Peserta (Sesuai tabel terpisah baru)
      */
@@ -149,6 +153,7 @@ class Bimtek extends Model
             ->withPivot('status_verifikasi')
             ->withTimestamps();
     }
+
     /**
      * Mengambil daftar narasumber / pemateri yang bertugas di kelas Bimtek ini
      */
@@ -156,6 +161,7 @@ class Bimtek extends Model
     {
         return $this->hasMany(BimtekPemateri::class, 'bimtek_id');
     }
+
     public function kebutuhanAnggarans(): HasMany
     {
         return $this->hasMany(KebutuhanAnggaran::class, 'bimtek_id');
@@ -178,7 +184,7 @@ class Bimtek extends Model
 
     public function pengumpulanTugas(): HasMany
     {
-        return $this->hasMany(PengumpulanTugas::class,'bimtek_id');
+        return $this->hasMany(PengumpulanTugas::class, 'bimtek_id');
     }
 
     public function sesiAbsensis(): HasMany
@@ -194,12 +200,30 @@ class Bimtek extends Model
     /**
      * Polimorfisme Logistik / Kondisi Pengajuan Dinamis
      */
-    public function isInternal(): bool { return $this->jenis_kegiatan === 'internal'; }
-    public function isEksternal(): bool { return $this->jenis_kegiatan === 'eksternal'; }
+    public function isInternal(): bool
+    {
+        return $this->jenis_kegiatan === 'internal';
+    }
 
-    public function getTanggalMulaiFinalAttribute() { return $this->tanggal_mulai_aktual ?? $this->tanggal_mulai_rencana; }
-    public function getTanggalSelesaiFinalAttribute() { return $this->tanggal_selesai_aktual ?? $this->tanggal_selesai_rencana; }
-    public function getLokasiFinalAttribute(): ?string { return $this->lokasi_aktual ?? $this->tempat_kegiatan_rencana; }
+    public function isEksternal(): bool
+    {
+        return $this->jenis_kegiatan === 'eksternal';
+    }
+
+    public function getTanggalMulaiFinalAttribute()
+    {
+        return $this->tanggal_mulai_aktual ?? $this->tanggal_mulai_rencana;
+    }
+
+    public function getTanggalSelesaiFinalAttribute()
+    {
+        return $this->tanggal_selesai_aktual ?? $this->tanggal_selesai_rencana;
+    }
+
+    public function getLokasiFinalAttribute(): ?string
+    {
+        return $this->lokasi_aktual ?? $this->tempat_kegiatan_rencana;
+    }
 
     public function getModePelaksanaanLabelAttribute(): string
     {
@@ -209,6 +233,7 @@ class Bimtek extends Model
             default => 'Offline',
         };
     }
+
     /**
      * Cek apakah Bimtek masih dalam fase bisa diedit (Materi, Tugas, Info Utama)
      */
@@ -230,77 +255,93 @@ class Bimtek extends Model
      */
     public function isLocked(): bool
     {
-        return in_array($this->status, ['selesai', 'dibatalkan']);
+        return in_array($this->status, ['ditolak', 'selesai', 'dibatalkan']);
     }
-    
+
     public function canOpenRegistration(): array
     {
         $errors = [];
 
         // 1. Status saat ini benar-benar `persiapan`
-        if ($this->status !== 'persiapan') {$errors[] = 'Bimtek harus berada dalam fase Persiapan untuk dapat membuka registrasi.';
+        if ($this->status !== 'persiapan') {
+            $errors[] = 'Bimtek harus berada dalam fase Persiapan untuk dapat membuka registrasi.';
         }
 
         // 2. PIC sudah ditetapkan dan masih aktif
-        if (empty($this->pic_user_id) || !$this->pic || !$this->pic->is_active) {$errors[] = 'PIC kegiatan belum ditetapkan, atau akun PIC yang bersangkutan saat ini tidak aktif.';
+        if (empty($this->pic_user_id) || ! $this->pic || ! $this->pic->is_active) {
+            $errors[] = 'PIC kegiatan belum ditetapkan, atau akun PIC yang bersangkutan saat ini tidak aktif.';
         }
 
         // 3. PIC sudah menambahkan minimal satu panitia
-        if (!$this->panitia()->exists()) {$errors[] = 'Minimal satu orang panitia harus ditambahkan ke dalam kegiatan ini.';
+        if (! $this->panitia()->exists()) {
+            $errors[] = 'Minimal satu orang panitia harus ditambahkan ke dalam kegiatan ini.';
         }
 
         // 4. Validasi Mode Pelaksanaan
         $validModes = ['offline', 'online', 'hybrid'];
-        if (empty($this->mode_pelaksanaan) || !in_array($this->mode_pelaksanaan, $validModes)) {$errors[] = 'Mode pelaksanaan tidak valid atau belum diisi. Nilai yang diizinkan: ' . implode(', ', $validModes) . '.';
+        if (empty($this->mode_pelaksanaan) || ! in_array($this->mode_pelaksanaan, $validModes)) {
+            $errors[] = 'Mode pelaksanaan tidak valid atau belum diisi. Nilai yang diizinkan: '.implode(', ', $validModes).'.';
         }
 
         // 5. Validasi Jenis Kegiatan
         $validJenis = ['internal', 'eksternal'];
-        if (empty($this->jenis_kegiatan) || !in_array($this->jenis_kegiatan, $validJenis)) {$errors[] = 'Jenis kegiatan tidak valid atau belum dipilih. Nilai yang diizinkan: ' . implode(', ', $validJenis) . '.';
+        if (empty($this->jenis_kegiatan) || ! in_array($this->jenis_kegiatan, $validJenis)) {
+            $errors[] = 'Jenis kegiatan tidak valid atau belum dipilih. Nilai yang diizinkan: '.implode(', ', $validJenis).'.';
         }
 
         // 6, 7, 8, 9. Validasi Kelengkapan Data Teks Dasar lainnya
-        if (empty($this->judul_rencana)) {$errors[] = 'Judul rencana kegiatan belum diisi.';
+        if (empty($this->judul_rencana)) {
+            $errors[] = 'Judul rencana kegiatan belum diisi.';
         }
-        if (empty($this->deskripsi_rencana)) {$errors[] = 'Deskripsi kegiatan belum diisi.';
+        if (empty($this->deskripsi_rencana)) {
+            $errors[] = 'Deskripsi kegiatan belum diisi.';
         }
-        if (empty($this->tempat_kegiatan_rencana)) {$errors[] = 'Tempat/lokasi rencana belum ditetapkan.';
+        if (empty($this->tempat_kegiatan_rencana)) {
+            $errors[] = 'Tempat/lokasi rencana belum ditetapkan.';
         }
-        if (empty($this->sumber_pembiayaan)) {$errors[] = 'Sumber pembiayaan belum ditentukan.';
+        if (empty($this->sumber_pembiayaan)) {
+            $errors[] = 'Sumber pembiayaan belum ditentukan.';
         }
 
         // 10. Kuota peserta terisi dan lebih dari nol
-        if (empty($this->jumlah_peserta) || $this->jumlah_peserta <= 0) {$errors[] = 'Kuota peserta wajib diisi dengan angka lebih dari nol.';
+        if (empty($this->jumlah_peserta) || $this->jumlah_peserta <= 0) {
+            $errors[] = 'Kuota peserta wajib diisi dengan angka lebih dari nol.';
         }
 
         // 11. Tanggal mulai dan selesai terisi serta logis
-        if (empty($this->tanggal_mulai_rencana) || empty($this->tanggal_selesai_rencana)) {$errors[] = 'Tanggal mulai dan selesai rencana pelaksanaan belum lengkap.';
-        } elseif ($this->tanggal_selesai_rencana->isBefore($this->tanggal_mulai_rencana)) {$errors[] = 'Logika jadwal keliru: Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
+        if (empty($this->tanggal_mulai_rencana) || empty($this->tanggal_selesai_rencana)) {
+            $errors[] = 'Tanggal mulai dan selesai rencana pelaksanaan belum lengkap.';
+        } elseif ($this->tanggal_selesai_rencana->isBefore($this->tanggal_mulai_rencana)) {
+            $errors[] = 'Logika jadwal keliru: Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
         }
 
         // 12. Jika verifikasi aktif, syarat dokumen wajib ada
-        if ($this->butuh_verifikasi_dokumen && !$this->syaratDokumens()->exists()) {$errors[] = 'Fitur verifikasi dokumen diaktifkan, namun belum ada jenis dokumen persyaratan yang ditambahkan.';
+        if ($this->butuh_verifikasi_dokumen && ! $this->syaratDokumens()->exists()) {
+            $errors[] = 'Fitur verifikasi dokumen diaktifkan, namun belum ada jenis dokumen persyaratan yang ditambahkan.';
         }
 
         // 13. URL virtual meeting
-        if (in_array($this->mode_pelaksanaan, ['online', 'hybrid']) && empty($this->virtual_meeting_url)) {$errors[] = 'Pelaksanaan berstatus Online/Hybrid mewajibkan ketersediaan tautan (URL) virtual meeting.';
+        if (in_array($this->mode_pelaksanaan, ['online', 'hybrid']) && empty($this->virtual_meeting_url)) {
+            $errors[] = 'Pelaksanaan berstatus Online/Hybrid mewajibkan ketersediaan tautan (URL) virtual meeting.';
         }
         if (
             in_array($this->mode_pelaksanaan, ['online', 'hybrid'])
-            && !empty($this->virtual_meeting_url)
-            && !filter_var($this->virtual_meeting_url, FILTER_VALIDATE_URL)
+            && ! empty($this->virtual_meeting_url)
+            && ! filter_var($this->virtual_meeting_url, FILTER_VALIDATE_URL)
         ) {
             $errors[] = 'Tautan virtual meeting tidak memiliki format URL yang valid.';
         }
 
         // 14. Surat Undangan sudah diunggah
-        if (empty($this->file_surat_undangan_path)) {$errors[] = 'Dokumen surat undangan resmi belum diunggah.';
-        } elseif (!Storage::disk('public')->exists($this->file_surat_undangan_path)) {$errors[] = 'File fisik surat undangan tidak ditemukan di server (kemungkinan terhapus/korup). Harap unggah ulang dokumen.';
+        if (empty($this->file_surat_undangan_path)) {
+            $errors[] = 'Dokumen surat undangan resmi belum diunggah.';
+        } elseif (! Storage::disk('public')->exists($this->file_surat_undangan_path)) {
+            $errors[] = 'File fisik surat undangan tidak ditemukan di server (kemungkinan terhapus/korup). Harap unggah ulang dokumen.';
         }
 
         return [
             'allowed' => empty($errors),
-            'errors'  => $errors
+            'errors' => $errors,
         ];
     }
 
@@ -357,7 +398,7 @@ class Bimtek extends Model
         if (! $this->pemateris()->exists()) {
             $errors[] = 'Daftar narasumber/pemateri belum ditambahkan.';
         }
-        if (! $this->materis()->exists()) {
+        if ($this->has_materi && ! $this->materis()->exists()) {
             $errors[] = 'Modul materi kegiatan belum diunggah.';
         }
 
@@ -376,7 +417,7 @@ class Bimtek extends Model
 
         return [
             'allowed' => empty($errors),
-            'errors'  => $errors,
+            'errors' => $errors,
         ];
     }
 
@@ -386,36 +427,44 @@ class Bimtek extends Model
     public function canStartEvent(): array
     {
         $errors = [];
-        
+
         // 1 & 9. Status saat ini wajib `persiapan_selesai`
-        if ($this->status !== 'persiapan_selesai') {$errors[] = 'Persiapan Bimtek belum dinyatakan selesai.';
+        if ($this->status !== 'persiapan_selesai') {
+            $errors[] = 'Persiapan Bimtek belum dinyatakan selesai.';
         }
 
         // 2, 3, & 4. Validasi Tanggal Aktual
-        if (empty($this->tanggal_mulai_aktual) || empty($this->tanggal_selesai_aktual)) {$errors[] = 'Tanggal mulai dan selesai aktual belum ditetapkan.';
-        } elseif (\Carbon\Carbon::parse($this->tanggal_mulai_aktual)->isAfter(\Carbon\Carbon::parse($this->tanggal_selesai_aktual))) {$errors[] = 'Tanggal mulai tidak boleh lebih besar dari tanggal selesai.';
-        } elseif (\Carbon\Carbon::parse($this->tanggal_mulai_aktual)->isFuture()) {$errors[] = 'Tanggal mulai aktual belum tiba.';
+        if (empty($this->tanggal_mulai_aktual) || empty($this->tanggal_selesai_aktual)) {
+            $errors[] = 'Tanggal mulai dan selesai aktual belum ditetapkan.';
+        } elseif (\Carbon\Carbon::parse($this->tanggal_mulai_aktual)->isAfter(\Carbon\Carbon::parse($this->tanggal_selesai_aktual))) {
+            $errors[] = 'Tanggal mulai tidak boleh lebih besar dari tanggal selesai.';
+        } elseif (\Carbon\Carbon::parse($this->tanggal_mulai_aktual)->isFuture()) {
+            $errors[] = 'Tanggal mulai aktual belum tiba.';
         }
 
         // 5. Modul Presensi (Disesuaikan dengan enum 'terbuka' pada tabel sesi_absensis)
-        if (!$this->sesiAbsensis()->where('status', 'terbuka')->exists()) {$errors[] = 'Minimal harus ada satu sesi absensi dengan status terbuka sebelum kegiatan dimulai.';
+        if (! $this->sesiAbsensis()->where('status', 'terbuka')->exists()) {
+            $errors[] = 'Minimal harus ada satu sesi absensi dengan status terbuka sebelum kegiatan dimulai.';
         }
 
         // 6. Pemateri sudah tersedia
-        if (!$this->pemateris()->exists()) {$errors[] = 'Daftar narasumber/pemateri final belum tersedia.';
+        if (! $this->pemateris()->exists()) {
+            $errors[] = 'Daftar narasumber/pemateri final belum tersedia.';
         }
 
         // 7. Panitia tetap tersedia
-        if (!$this->panitia()->exists()) {$errors[] = 'Tidak ada panitia yang terdaftar untuk mengawal kegiatan ini.';
+        if (! $this->panitia()->exists()) {
+            $errors[] = 'Tidak ada panitia yang terdaftar untuk mengawal kegiatan ini.';
         }
 
         // 8. Link meeting tersedia untuk online/hybrid
-        if (in_array($this->mode_pelaksanaan, ['online', 'hybrid']) && empty($this->virtual_meeting_url)) {$errors[] = 'Tautan (URL) virtual meeting wajib diisi untuk pelaksanaan berstatus Online atau Hybrid.';
+        if (in_array($this->mode_pelaksanaan, ['online', 'hybrid']) && empty($this->virtual_meeting_url)) {
+            $errors[] = 'Tautan (URL) virtual meeting wajib diisi untuk pelaksanaan berstatus Online atau Hybrid.';
         }
 
         return [
-            'allowed' => empty($errors), 
-            'errors'  => $errors
+            'allowed' => empty($errors),
+            'errors' => $errors,
         ];
     }
 
@@ -427,45 +476,153 @@ class Bimtek extends Model
         $errors = [];
 
         // 1. Status saat ini wajib `berlangsung`
-        if ($this->status !== 'berlangsung') {$errors[] = 'Bimtek harus berstatus Berlangsung untuk dapat diakhiri.';
+        if ($this->status !== 'berlangsung') {
+            $errors[] = 'Bimtek harus berstatus Berlangsung untuk dapat diakhiri.';
         }
 
         // 2 & 3. Tanggal selesai aktual sudah terisi dan sudah berlalu
-        if (empty($this->tanggal_selesai_aktual)) {$errors[] = 'Tanggal selesai aktual belum ditetapkan.';
-        } elseif (\Carbon\Carbon::parse($this->tanggal_selesai_aktual)->isFuture()) {$errors[] = 'Kegiatan belum bisa diakhiri karena tanggal selesai aktual belum terlewati.';
+        if (empty($this->tanggal_selesai_aktual)) {
+            $errors[] = 'Tanggal selesai aktual belum ditetapkan.';
+        } elseif (\Carbon\Carbon::parse($this->tanggal_selesai_aktual)->isFuture()) {
+            $errors[] = 'Kegiatan belum bisa diakhiri karena tanggal selesai aktual belum terlewati.';
         }
 
         // 4. Seluruh sesi absensi sudah ditutup
-        if ($this->sesiAbsensis()->where('status', 'terbuka')->exists()) {$errors[] = 'Masih ada sesi absensi yang berstatus terbuka. Harap tutup semua sesi absensi terlebih dahulu.';
+        if ($this->sesiAbsensis()->where('status', 'terbuka')->exists()) {
+            $errors[] = 'Masih ada sesi absensi yang berstatus terbuka. Harap tutup semua sesi absensi terlebih dahulu.';
         }
 
         // 6. Tugas peserta sudah dinilai
         // Menggunakan relasi langsung ke tabel pengumpulan_tugas berdasarkan bimtek_id
         if ($this->has_tugas) {
-            if ($this->pengumpulanTugas()->whereNull('nilai')->exists()) {$errors[] = 'Fitur tugas aktif, namun masih terdapat hasil pengumpulan tugas peserta yang belum dinilai.';
+            if ($this->pengumpulanTugas()->whereNull('nilai')->exists()) {
+                $errors[] = 'Fitur tugas aktif, namun masih terdapat hasil pengumpulan tugas peserta yang belum dinilai.';
             }
         }
 
         // 7. Persyaratan sertifikat sudah diproses (Validasi Menyeluruh)
         if ($this->has_sertifikat) {
-            // Hitung total peserta yang sah/terverifikasi
-            $jumlahPesertaAktif = $this->peserta()->wherePivot('status_verifikasi', 'verified')->count();
-            
-            // Hitung total sertifikat yang sudah tercetak untuk kelas ini
-            $jumlahSertifikat = $this->sertifikats()->count();
+            $pesertaLayak = collect($this->getSertifikatEligibilityData())
+                ->filter(fn ($data) => $data['eligible']
+                    && ($data['peserta']->pivot->status_verifikasi ?? null) === 'verified');
+            $pesertaBelumDiproses = $pesertaLayak->filter(
+                fn ($data) => ! $data['has_sertifikat']
+            );
 
-            if ($jumlahSertifikat === 0 && $jumlahPesertaAktif > 0) {
+            if ($pesertaBelumDiproses->count() === $pesertaLayak->count()
+                && $pesertaBelumDiproses->isNotEmpty()) {
                 $errors[] = 'Fitur sertifikat diaktifkan, namun belum ada sertifikat yang diterbitkan. Harap proses generate kelulusan/sertifikat terlebih dahulu.';
-            } elseif ($jumlahSertifikat < $jumlahPesertaAktif) {
-                $selisih = $jumlahPesertaAktif - $jumlahSertifikat;
+            } elseif ($pesertaBelumDiproses->isNotEmpty()) {
+                $selisih = $pesertaBelumDiproses->count();
                 $errors[] = "Masih terdapat {$selisih} peserta terverifikasi yang belum diproses sertifikatnya.";
             }
         }
 
         return [
             'allowed' => empty($errors),
-            'errors'  => $errors
+            'errors' => $errors,
         ];
+    }
+
+    /**
+     * Calculate certificate eligibility using the attendance and assignment requirements.
+     */
+    public function getSertifikatEligibilityData(): array
+    {
+        $this->loadMissing(['peserta', 'sesiAbsensis', 'tugas', 'sertifikats']);
+
+        $data = [];
+        $syaratKehadiran = $this->syarat_kehadiran_persen ?? 80;
+        $syaratTugas = $this->syarat_tugas_persen ?? 70;
+        $syaratTugasWajib = $this->syarat_tugas_wajib ?? false;
+
+        $totalSesi = $this->sesiAbsensis->count();
+        $totalTugas = $this->tugas->count();
+        $sesiIds = $this->sesiAbsensis->pluck('id');
+        $tugasIds = $this->tugas->pluck('id');
+        $pesertaIds = $this->peserta->pluck('id');
+
+        $allAttendances = AbsensiPeserta::whereIn('user_id', $pesertaIds)
+            ->whereIn('sesi_absensi_id', $sesiIds)
+            ->get()
+            ->groupBy('user_id')
+            ->map(fn ($items) => $items->count());
+
+        $allSubmissions = PengumpulanTugas::whereIn('user_id', $pesertaIds)
+            ->whereIn('tugas_id', $tugasIds)
+            ->get()
+            ->groupBy('user_id');
+
+        foreach ($this->peserta as $peserta) {
+            $hadirCount = $allAttendances->get($peserta->id, 0);
+            $persentaseKehadiran = $totalSesi > 0
+                ? round(($hadirCount / $totalSesi) * 100, 1)
+                : 0;
+            $lulusKehadiran = $persentaseKehadiran >= $syaratKehadiran;
+
+            $submissionsByPeserta = $allSubmissions->get($peserta->id, collect());
+            $tugasTerkumpul = $submissionsByPeserta->count();
+            $tugasDinilai = $submissionsByPeserta->whereNotNull('nilai')->count();
+            $rataRataNilaiTugas = $tugasDinilai > 0
+                ? round((float) $submissionsByPeserta->whereNotNull('nilai')->avg('nilai'), 1)
+                : null;
+
+            $lulusKelengkapanTugas = true;
+            $lulusNilaiTugas = true;
+            $lulusTugas = true;
+            $lulusPenilaianTugas = true;
+
+            if ($syaratTugasWajib) {
+                $lulusKelengkapanTugas = $totalTugas > 0 && $tugasTerkumpul >= $totalTugas;
+                $lulusPenilaianTugas = $totalTugas > 0 && $tugasDinilai >= $totalTugas;
+                $lulusNilaiTugas = $rataRataNilaiTugas !== null
+                    && $rataRataNilaiTugas >= $syaratTugas;
+                $lulusTugas = $lulusKelengkapanTugas && $lulusPenilaianTugas && $lulusNilaiTugas;
+            }
+
+            $sertifikat = $this->sertifikats->firstWhere('user_id', $peserta->id);
+            $alasanTidakLayak = [];
+
+            if (! $lulusKehadiran) {
+                $alasanTidakLayak[] = "Kehadiran {$persentaseKehadiran}% belum mencapai {$syaratKehadiran}%.";
+            }
+            if ($syaratTugasWajib && $totalTugas === 0) {
+                $alasanTidakLayak[] = 'Kriteria tugas aktif, tetapi belum ada tugas pada kelas ini.';
+            } elseif ($syaratTugasWajib && ! $lulusKelengkapanTugas) {
+                $alasanTidakLayak[] = "Tugas terkumpul {$tugasTerkumpul}/{$totalTugas}, belum seluruhnya lengkap.";
+            }
+            if ($syaratTugasWajib && $totalTugas > 0 && ! $lulusPenilaianTugas) {
+                $alasanTidakLayak[] = "Tugas dinilai {$tugasDinilai}/{$totalTugas}, belum seluruhnya dinilai.";
+            }
+            if ($syaratTugasWajib && $totalTugas > 0 && $lulusPenilaianTugas && ! $lulusNilaiTugas) {
+                $labelNilai = $totalTugas === 1 ? 'Nilai tugas' : 'Rata-rata nilai tugas';
+                $alasanTidakLayak[] = "{$labelNilai} {$rataRataNilaiTugas} belum mencapai {$syaratTugas}.";
+            }
+
+            $data[$peserta->id] = [
+                'peserta' => $peserta,
+                'hadir_count' => $hadirCount,
+                'total_sesi' => $totalSesi,
+                'persentase_kehadiran' => $persentaseKehadiran,
+                'lulus_kehadiran' => $lulusKehadiran,
+                'tugas_terkumpul' => $tugasTerkumpul,
+                'tugas_dinilai' => $tugasDinilai,
+                'total_tugas' => $totalTugas,
+                'rata_rata_nilai_tugas' => $rataRataNilaiTugas,
+                'lulus_kelengkapan_tugas' => $lulusKelengkapanTugas,
+                'lulus_penilaian_tugas' => $lulusPenilaianTugas,
+                'lulus_nilai_tugas' => $lulusNilaiTugas,
+                'lulus_tugas' => $lulusTugas,
+                'eligible' => $lulusKehadiran && $lulusTugas,
+                'alasan_tidak_layak' => $alasanTidakLayak,
+                'has_sertifikat' => $sertifikat !== null,
+                'sertifikat' => $sertifikat,
+            ];
+        }
+
+        uasort($data, fn ($a, $b) => strcmp($a['peserta']->name, $b['peserta']->name));
+
+        return $data;
     }
 
     /**
@@ -475,17 +632,14 @@ class Bimtek extends Model
     {
         $errors = [];
 
-        // 1. Status saat ini belum `selesai`
-        if ($this->status === 'selesai') {$errors[] = 'Kegiatan yang sudah diselesaikan secara penuh tidak dapat dibatalkan.';
-        }
-        
-        // 2. Cegah pembatalan ganda
-        if ($this->status === 'dibatalkan') {$errors[] = 'Kegiatan ini sudah berstatus dibatalkan.';
+        $cancellableStatuses = ['persiapan', 'registrasi', 'persiapan_selesai', 'berlangsung'];
+        if (! in_array($this->status, $cancellableStatuses)) {
+            $errors[] = 'Kegiatan hanya dapat dibatalkan pada fase Persiapan, Registrasi, Persiapan Selesai, atau Berlangsung.';
         }
 
         return [
             'allowed' => empty($errors),
-            'errors'  => $errors
+            'errors' => $errors,
         ];
     }
 }

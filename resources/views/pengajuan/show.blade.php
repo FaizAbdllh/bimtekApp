@@ -112,6 +112,16 @@
                             <span class="mt-3 text-xs md:text-sm font-semibold {{ $stepIndex <= $activeIndex && !$isDitolak && !$isRevisi ? 'text-gray-800' : 'text-gray-500' }} text-center px-1">
                                 {{ $label }}
                             </span>
+                            @if($key === 'disetujui_kepala' && $pengajuan->kepala_approved_at)
+                                <span class="mt-1 text-xs text-gray-500 text-center">
+                                    {{ $pengajuan->kepala_approved_at->format('d M Y, H:i') }} WIB
+                                </span>
+                            @endif
+                            @if($key === 'disetujui_ppk' && $pengajuan->ppk_approved_at)
+                                <span class="mt-1 text-xs text-gray-500 text-center">
+                                    {{ $pengajuan->ppk_approved_at->format('d M Y, H:i') }} WIB
+                                </span>
+                            @endif
                         </div>
                     @endforeach
                 </div>

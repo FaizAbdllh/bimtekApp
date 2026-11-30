@@ -74,6 +74,40 @@ class SuratUndanganWorkflowTest extends TestCase
         ]);
     }
 
+    #[Test]
+    public function upload_rejects_unsupported_file_with_visible_message(): void
+    {
+        $response = $this->actingAs($this->pic)->from(route('bimtek.show', $this->bimtek))->post(
+            route('bimtek.upload-draft', $this->bimtek),
+            ['surat_draft' => UploadedFile::fake()->create('undangan.docx', 100, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')]
+        );
+
+        $response->assertRedirect(route('bimtek.show', $this->bimtek))
+            ->assertSessionHasErrors([
+                'surat_draft' => 'Surat undangan harus berformat PDF.',
+            ]);
+
+        $this->get(route('bimtek.show', $this->bimtek))
+            ->assertSee('Surat undangan harus berformat PDF.');
+    }
+
+    #[Test]
+    public function upload_rejects_file_larger_than_five_megabytes_with_visible_message(): void
+    {
+        $response = $this->actingAs($this->pic)->from(route('bimtek.show', $this->bimtek))->post(
+            route('bimtek.upload-draft', $this->bimtek),
+            ['surat_draft' => UploadedFile::fake()->create('undangan.pdf', 5121, 'application/pdf')]
+        );
+
+        $response->assertRedirect(route('bimtek.show', $this->bimtek))
+            ->assertSessionHasErrors([
+                'surat_draft' => 'Ukuran surat undangan tidak boleh lebih dari 5 MB.',
+            ]);
+
+        $this->get(route('bimtek.show', $this->bimtek))
+            ->assertSee('Ukuran surat undangan tidak boleh lebih dari 5 MB.');
+    }
+
 
     #[Test]
     public function pic_and_panitia_can_replace_the_same_invitation_file(): void

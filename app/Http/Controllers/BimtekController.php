@@ -136,7 +136,8 @@ class BimtekController extends Controller
             ->orderBy('name')
             ->get();
 
-        $canManage = $bimtek->pic_user_id === $user->id || $bimtek->panitia()->where('user_id', $user->id)->exists();
+        $canManage = ! $bimtek->isLocked()
+            && ($bimtek->pic_user_id === $user->id || $bimtek->panitia()->where('user_id', $user->id)->exists());
         $isPic = $bimtek->pic_user_id === $user->id;
 
         return view('bimtek.show', compact('bimtek', 'availableUsers', 'canManage', 'isPic', 'isPeserta'));
@@ -148,6 +149,19 @@ class BimtekController extends Controller
     public function generateInviteCode(Bimtek $bimtek): RedirectResponse
     {
         $this->authorizePicPanitia($bimtek);
+
+        if ($bimtek->isLocked()) {
+            return back()->with('error', 'Bimtek telah dikunci dan link registrasi tidak dapat dibuat.');
+        }
+
+        if (! $bimtek->isEksternal()) {
+            return back()->with('error', 'Link registrasi publik hanya tersedia untuk kegiatan eksternal.');
+        }
+
+        if ($bimtek->status !== 'registrasi') {
+            return back()->with('error', 'Link registrasi publik hanya dapat dibuat saat fase Registrasi.');
+        }
+
         if (! $bimtek->invite_code) {
             $bimtek->invite_code = Str::upper(Str::random(8));
             $bimtek->save();
@@ -204,8 +218,15 @@ class BimtekController extends Controller
             'daftar_pemateri.*.asal_instansi' => 'nullable|string|max:255',
         ]);
     
-        $validated['syarat_tugas_wajib'] = $request->boolean('syarat_tugas_wajib');
-        $validated['has_tugas'] = $request->boolean('has_tugas');
+        if ($request->has('syarat_tugas_wajib')) {
+            $validated['syarat_tugas_wajib'] = $request->boolean('syarat_tugas_wajib');
+        }
+        if ($request->has('has_tugas')) {
+            $validated['has_tugas'] = $request->boolean('has_tugas');
+            if (! $validated['has_tugas']) {
+                $validated['syarat_tugas_wajib'] = false;
+            }
+        }
 
         // Mencegah bypass status ilegal lewat form input standar
         if (isset($validated['status']) && $validated['status'] !== $bimtek->status) {
@@ -287,6 +308,16 @@ class BimtekController extends Controller
      */
     public function storePemateri(Request $request, Bimtek $bimtek)
     {
+        $this->authorizePicPanitia($bimtek);
+
+        if ($bimtek->isLocked()) {
+            return back()->with('error', 'Bimtek telah dikunci dan pemateri tidak dapat ditambahkan.');
+        }
+
+        if (! in_array($bimtek->status, ['disetujui_final', 'persiapan', 'registrasi'])) {
+            return back()->with('error', 'Data pemateri hanya dapat ditambahkan selama tahap Persiapan atau Registrasi.');
+        }
+
         $request->validate([
             'nama_pemateri' => 'required|string|max:255',
             'asal_instansi' => 'required|string|max:255',
@@ -302,6 +333,16 @@ class BimtekController extends Controller
      */
     public function destroyPemateri(Bimtek $bimtek, BimtekPemateri $pemateri)
     {
+        $this->authorizePicPanitia($bimtek);
+
+        if ($bimtek->isLocked()) {
+            return back()->with('error', 'Bimtek telah dikunci dan pemateri tidak dapat dihapus.');
+        }
+
+        if (! in_array($bimtek->status, ['disetujui_final', 'persiapan', 'registrasi'])) {
+            return back()->with('error', 'Data pemateri hanya dapat dihapus selama tahap Persiapan atau Registrasi.');
+        }
+
         // Pastikan pemateri yang dihapus memang milik bimtek yang sedang dibuka
         if ($pemateri->bimtek_id !== $bimtek->id) {
             abort(403);
@@ -438,7 +479,12 @@ class BimtekController extends Controller
 
         // 3. Validasi File (Hanya PDF, maks 5MB)
         $request->validate([
-            'surat_draft' => 'required|file|mimes:pdf|max:5120'
+            'surat_draft' => 'required|file|mimes:pdf|max:5120',
+        ], [
+            'surat_draft.required' => 'Pilih berkas surat undangan terlebih dahulu.',
+            'surat_draft.file' => 'Berkas surat undangan tidak valid.',
+            'surat_draft.mimes' => 'Surat undangan harus berformat PDF.',
+            'surat_draft.max' => 'Ukuran surat undangan tidak boleh lebih dari 5 MB.',
         ]);
 
         // 4. Hapus dokumen lama jika ada untuk menghemat storage
@@ -518,6 +564,14 @@ class BimtekController extends Controller
             return back()->with('error', 'Gagal: Penambahan peserta manual oleh panitia hanya diizinkan pada fase Persiapan dan Registrasi.');
         }
 
+        $user = User::findOrFail($validated['user_id']);
+        if ($bimtek->isInternal() && ! $user->isPegawaiInternal()) {
+            return back()->with('error', 'Kegiatan internal hanya dapat diikuti oleh akun Pegawai Internal.');
+        }
+        if ($bimtek->isEksternal() && ! $user->isPesertaEksternal()) {
+            return back()->with('error', 'Kegiatan eksternal hanya dapat diikuti oleh akun Peserta Eksternal.');
+        }
+
         // 2. Cegah Duplikasi
         if ($bimtek->peserta()->where('user_id', $validated['user_id'])->exists()) {
             return back()->with('error', 'User sudah terdaftar sebagai peserta di kelas ini.');
@@ -531,7 +585,7 @@ class BimtekController extends Controller
         ];
 
         $bimtek->peserta()->attach($validated['user_id'], $pivotData);
-        $user = \App\Models\User::find($validated['user_id']);
+        $user = User::findOrFail($validated['user_id']);
 
         // 4. Email notifikasi otomatis
         try {
@@ -559,6 +613,11 @@ class BimtekController extends Controller
     public function removePeserta(Bimtek $bimtek, User $user): RedirectResponse
     {
         $this->authorizePicPanitia($bimtek);
+
+        if ($bimtek->isLocked()) {
+            return back()->with('error', 'Bimtek telah dikunci dan anggota tidak dapat dikeluarkan.');
+        }
+
         $bimtek->peserta()->detach($user->id);
         $bimtek->panitia()->detach($user->id);
 
@@ -581,14 +640,69 @@ class BimtekController extends Controller
         $hasTugas = $request->input('has_tugas') == 1 ? true : false;
 
         $bimtek->update([
-            'has_tugas' => $hasTugas
+            'has_tugas' => $hasTugas,
+            'syarat_tugas_wajib' => $hasTugas ? $bimtek->syarat_tugas_wajib : false,
         ]);
 
-        $pesan = $hasTugas 
-            ? 'Konfigurasi disimpan: Kegiatan ini sekarang mewajibkan Penugasan.' 
+        $pesan = $hasTugas
+            ? 'Konfigurasi disimpan: Modul penugasan kegiatan telah diaktifkan.'
             : 'Konfigurasi disimpan: Kegiatan ini tidak memiliki Penugasan.';
 
         return back()->with('success', $pesan);
+    }
+
+    public function updateKriteriaTugas(Request $request, Bimtek $bimtek): RedirectResponse
+    {
+        $this->authorizePicPanitia($bimtek);
+
+        if ($bimtek->status !== 'persiapan') {
+            return back()->with('error', 'Kriteria kelulusan tugas hanya dapat diubah selama fase Persiapan.');
+        }
+
+        if (! $bimtek->has_tugas || ! $bimtek->has_sertifikat) {
+            return back()->with('error', 'Aktifkan fitur penugasan dan e-sertifikat sebelum mengatur kriteria nilai tugas.');
+        }
+
+        $validated = $request->validate([
+            'syarat_tugas_wajib' => 'sometimes|boolean',
+            'syarat_tugas_persen' => 'required|integer|min:0|max:100',
+        ], [
+            'syarat_tugas_persen.required' => 'Nilai minimum tugas wajib diisi.',
+            'syarat_tugas_persen.integer' => 'Nilai minimum tugas harus berupa angka bulat.',
+            'syarat_tugas_persen.min' => 'Nilai minimum tugas tidak boleh kurang dari 0.',
+            'syarat_tugas_persen.max' => 'Nilai minimum tugas tidak boleh lebih dari 100.',
+        ]);
+
+        $bimtek->update([
+            'syarat_tugas_wajib' => $request->boolean('syarat_tugas_wajib'),
+            'syarat_tugas_persen' => $validated['syarat_tugas_persen'],
+        ]);
+
+        return back()->with(
+            'success',
+            $request->boolean('syarat_tugas_wajib')
+                ? 'Kriteria tugas aktif: seluruh tugas harus terkumpul dan dinilai dengan rata-rata minimal '.$validated['syarat_tugas_persen'].'.'
+                : 'Nilai tugas disimpan sebagai informasi dan tidak menjadi syarat kelulusan.'
+        );
+    }
+
+    public function toggleMateri(Request $request, Bimtek $bimtek): RedirectResponse
+    {
+        $this->authorizePicPanitia($bimtek);
+
+        if (! in_array($bimtek->status, ['persiapan', 'registrasi'])) {
+            return back()->with('error', 'Konfigurasi materi hanya dapat diubah selama fase Persiapan atau Registrasi.');
+        }
+
+        $hasMateri = $request->boolean('has_materi');
+        $bimtek->update(['has_materi' => $hasMateri]);
+
+        return back()->with(
+            'success',
+            $hasMateri
+                ? 'Konfigurasi disimpan: Materi kegiatan wajib diunggah sebelum persiapan diselesaikan.'
+                : 'Konfigurasi disimpan: Kegiatan ini tidak mewajibkan unggahan materi.'
+        );
     }
 
     public function toggleSertifikat(Request $request, Bimtek $bimtek): RedirectResponse
@@ -606,6 +720,7 @@ class BimtekController extends Controller
 
         $bimtek->update([
             'has_sertifikat' => $hasSertifikat,
+            'syarat_tugas_wajib' => $hasSertifikat ? $bimtek->syarat_tugas_wajib : false,
         ]);
 
         return back()->with(

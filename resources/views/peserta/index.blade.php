@@ -7,6 +7,16 @@
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
+            @if(session('import_errors'))
+                <div class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4" role="alert">
+                    <h3 class="text-sm font-semibold text-red-800">Beberapa baris tidak berhasil diimpor</h3>
+                    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-red-700">
+                        @foreach(session('import_errors') as $importError)
+                            <li>{{ $importError }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             {{-- Baris Navigasi Atas --}}
             <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -19,7 +29,7 @@
                 {{-- Aksi Sisi Kanan --}}
                 <div class="flex flex-wrap items-center gap-3">
                     {{-- Salin Link Pendaftaran Mandiri --}}
-                    @if($bimtek->invite_code)
+                    @if($bimtek->isEksternal() && $bimtek->invite_code)
                         <button type="button"
                                 onclick="navigator.clipboard.writeText('{{ url('/register?code=' . $bimtek->invite_code) }}'); alert('Tautan Registrasi Mandiri Utusan Instansi berhasil disalin! Silakan sebarkan ke grup koordinator wilayah.');"
                                 class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100"
@@ -34,24 +44,35 @@
                             Ekspor Rekap CSV
                         </a>
 
-                        {{-- Dropdown Tambah Manual --}}
+                        {{-- Dropdown Tambah Peserta --}}
                         <div x-data="{ openDropdown: false }" class="relative">
-                            <button @click="openDropdown = !openDropdown" @click.away="openDropdown = false" type="button" class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 bg-primary-600 hover:bg-primary-800 text-white">
-                                Tambah Manual
+                            <button @click="openDropdown = !openDropdown"
+                                    @click.away="openDropdown = false"
+                                    type="button"
+                                    aria-haspopup="true"
+                                    aria-controls="dropdown-tambah-peserta"
+                                    :aria-expanded="openDropdown.toString()"
+                                    class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 bg-primary-600 hover:bg-primary-800 text-white">
+                                Tambah Peserta
+                                <svg class="h-4 w-4 transition-transform" :class="{ 'rotate-180': openDropdown }" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
                             </button>
 
                             {{-- Isi Dropdown --}}
-                            <div x-show="openDropdown" x-transition.opacity x-cloak class="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-100 z-50 overflow-hidden">
+                            <div id="dropdown-tambah-peserta" x-show="openDropdown" x-transition.opacity x-cloak class="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-100 z-50 overflow-hidden">
                                 <button type="button" @click="$dispatch('open-modal', 'modal-tambah-eksisting'); openDropdown = false" class="block w-full text-left px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
                                     Pilih dari Database
                                 </button>
-                                <button type="button" @click="$dispatch('open-modal', 'modal-tambah-baru'); openDropdown = false" class="block w-full text-left px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
-                                    Daftarkan Peserta Baru
-                                </button>
-                                <div class="border-t border-gray-100"></div>
-                                <button type="button" @click="$dispatch('open-modal', 'modal-import-csv'); openDropdown = false" class="block w-full text-left px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
-                                    Import File CSV
-                                </button>
+                                @if($bimtek->isEksternal())
+                                    <button type="button" @click="$dispatch('open-modal', 'modal-tambah-baru'); openDropdown = false" class="block w-full text-left px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
+                                        Daftarkan Peserta Baru
+                                    </button>
+                                    <div class="border-t border-gray-100"></div>
+                                    <button type="button" @click="$dispatch('open-modal', 'modal-import-csv'); openDropdown = false" class="block w-full text-left px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
+                                        Import File CSV
+                                    </button>
+                                @endif
                             </div>
                         </div>
                     @endif
@@ -132,7 +153,9 @@
                                 <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">NIP</th>
                                 <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Asal Instansi</th>
                                 
-                                <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Status Verifikasi</th>
+                                <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                    {{ $bimtek->isInternal() ? 'Status Peserta' : 'Status Verifikasi' }}
+                                </th>
                                 @if($canManage)
                                     <th class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Aksi</th>
                                 @endif
@@ -176,7 +199,9 @@
                                     
 
                                     <td class="px-6 py-4 whitespace-nowrap align-middle">
-                                        @if($bimtek->butuh_verifikasi_dokumen)
+                                        @if($bimtek->isInternal())
+                                            <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Pegawai Internal</span>
+                                        @elseif($bimtek->butuh_verifikasi_dokumen)
                                             @if($statusVerifikasi === 'invited')
                                                 <span class="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
                                                     Belum Unggah
@@ -206,9 +231,11 @@
                                     @if($canManage)
                                         <td class="px-6 py-4 text-right align-middle whitespace-nowrap">
                                             <div class="flex items-center justify-end gap-1">
-                                                <a href="{{ route('bimtek.verifikasi-dokumen.index', $bimtek->id) }}" class="px-2 text-sm font-medium text-primary-600 hover:text-primary-800 transition-colors">
-                                                    Periksa Berkas
-                                                </a>
+                                                @if($bimtek->isEksternal() && $bimtek->butuh_verifikasi_dokumen)
+                                                    <a href="{{ route('bimtek.verifikasi-dokumen.index', $bimtek->id) }}" class="px-2 text-sm font-medium text-primary-600 hover:text-primary-800 transition-colors">
+                                                        Periksa Berkas
+                                                    </a>
+                                                @endif
 
                                                 <form action="{{ route('bimtek.peserta.destroy', [$bimtek->id, $peserta->id]) }}" method="POST" class="inline">
                                                     @csrf
@@ -311,7 +338,7 @@
 
         </div>
 
-        {{-- ================= KUMPULAN MODAL TAMBAH MANUAL ================= --}}
+        {{-- ================= KUMPULAN MODAL TAMBAH PESERTA ================= --}}
         @if($canManage)
 
             {{-- MODAL 1: TAMBAH EKSISTING --}}
@@ -349,6 +376,7 @@
             </div>
 
             {{-- MODAL 2: DAFTARKAN PESERTA BARU --}}
+            @if($bimtek->isEksternal())
             <div x-data="{ open: {{ $errors->has('name') || $errors->has('email') || $errors->has('nip') ? 'true' : 'false' }} }" @open-modal.window="if ($event.detail === 'modal-tambah-baru') open = true" x-cloak>
                 <div x-show="open" class="fixed inset-0 z-[100] overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
                     <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
@@ -400,8 +428,25 @@
                 </div>
             </div>
 
+            @endif
+
             {{-- MODAL 3: IMPORT FILE CSV --}}
-            <div x-data="{ open: false }" @open-modal.window="if ($event.detail === 'modal-import-csv') open = true" x-cloak>
+            @if($bimtek->isEksternal())
+            <div x-data="{
+                    open: false,
+                    fileName: '',
+                    fileSize: '',
+                    selectFile(event) {
+                        const file = event.target.files[0];
+                        this.fileName = file ? file.name : '';
+                        this.fileSize = file ? this.formatFileSize(file.size) : '';
+                    },
+                    formatFileSize(bytes) {
+                        if (bytes < 1024) return bytes + ' B';
+                        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+                    }
+                }" @open-modal.window="if ($event.detail === 'modal-import-csv') open = true" x-cloak>
                 <div x-show="open" class="fixed inset-0 z-[100] overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
                     <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
                         <div x-show="open" x-transition.opacity class="fixed inset-0 bg-gray-900 bg-opacity-50 backdrop-blur-sm transition-opacity" @click="open = false"></div>
@@ -414,15 +459,50 @@
                                     <h3 class="text-lg font-bold text-primary-800">Import Daftar Peserta (CSV)</h3>
                                 </div>
                                 <div class="p-6 space-y-5">
-                                    <p class="text-sm text-gray-500">Pastikan file CSV Anda memiliki format kolom (*Header*): <strong class="font-semibold">Nama, Email, NIP, Instansi</strong>.</p>
+                                    <div class="rounded-lg border border-primary-100 bg-primary-50 p-4">
+                                        <p class="text-sm text-primary-800">
+                                            Pastikan file CSV Anda memiliki kolom:
+                                            <strong class="font-semibold">Nama, Email, NIP, Instansi</strong>.
+                                        </p>
+                                        <a href="{{ route('bimtek.peserta.download-template') }}" class="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-primary-700 hover:text-primary-900 hover:underline">
+                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                            </svg>
+                                            Unduh Template CSV
+                                        </a>
+                                    </div>
 
-                                    <div class="border-2 border-dashed border-gray-300 rounded-lg bg-gray-50 hover:border-primary-500 transition-colors p-6 text-center cursor-pointer relative">
-                                        <input type="file" name="file" accept=".csv" required class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-                                        <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
-                                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                                        </svg>
-                                        <p class="mt-2 text-sm text-gray-500"><span class="font-medium text-primary-600">Klik untuk memilih file CSV</span></p>
-                                        <p class="mt-1 text-xs text-gray-500">Maksimal ukuran: 2MB</p>
+                                    <div :class="fileName ? 'border-green-400 bg-green-50' : 'border-gray-300 bg-gray-50 hover:border-primary-500'"
+                                         class="relative rounded-lg border-2 border-dashed p-6 text-center transition-colors cursor-pointer">
+                                        <input type="file" name="file" accept=".csv" required
+                                               @change="selectFile($event)"
+                                               class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                               aria-label="Pilih file CSV peserta">
+
+                                        <template x-if="!fileName">
+                                            <div>
+                                                <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                                                    <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                                </svg>
+                                                <p class="mt-2 text-sm text-gray-500"><span class="font-medium text-primary-600">Klik untuk memilih file CSV</span></p>
+                                                <p class="mt-1 text-xs text-gray-500">Maksimal ukuran: 2MB</p>
+                                            </div>
+                                        </template>
+
+                                        <template x-if="fileName">
+                                            <div class="flex items-center justify-center gap-3 text-left">
+                                                <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+                                                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                                    </svg>
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <p class="truncate text-sm font-semibold text-green-800" x-text="fileName"></p>
+                                                    <p class="mt-1 text-xs text-green-700"><span x-text="fileSize"></span> · File siap diimpor</p>
+                                                    <p class="mt-1 text-xs font-medium text-primary-600">Klik untuk mengganti file</p>
+                                                </div>
+                                            </div>
+                                        </template>
                                     </div>
                                 </div>
                                 <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end space-x-3">
@@ -434,6 +514,7 @@
                     </div>
                 </div>
             </div>
+            @endif
         @endif
         {{-- ================= AKHIR KUMPULAN MODAL ================= --}}
     </div>

@@ -146,26 +146,37 @@
             @endif
 
             {{-- Tab Navigation (Alpine.js) --}}
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100" x-data="{ activeTab: 'materi' }">
+            @php
+                $defaultTab = $bimtek->has_materi
+                    ? 'materi'
+                    : ($bimtek->has_tugas && $bimtek->status !== 'dibatalkan'
+                        ? 'tugas'
+                        : ($bimtek->status !== 'dibatalkan' ? 'absensi' : 'sertifikat'));
+            @endphp
+            <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100" x-data="{ activeTab: @js($defaultTab) }">
                 <div class="border-b border-gray-100 bg-gray-50/50">
                     <nav class="flex -mb-px overflow-x-auto">
-                        <button @click="activeTab = 'materi'" 
-                                :class="activeTab === 'materi' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                                class="whitespace-nowrap py-4 px-6 border-b-2 font-bold text-sm transition">
-                            Materi dan Panduan
-                        </button>
-                        @if($bimtek->has_tugas)
+                        @if($bimtek->has_materi)
+                            <button @click="activeTab = 'materi'"
+                                    :class="activeTab === 'materi' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                                    class="whitespace-nowrap py-4 px-6 border-b-2 font-bold text-sm transition">
+                                Materi dan Panduan
+                            </button>
+                        @endif
+                        @if($bimtek->has_tugas && $bimtek->status !== 'dibatalkan')
                             <button @click="activeTab = 'tugas'" 
                                     :class="activeTab === 'tugas' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
                                     class="whitespace-nowrap py-4 px-6 border-b-2 font-bold text-sm transition">
                                 Tugas
                             </button>
                         @endif
-                        <button @click="activeTab = 'absensi'" 
-                                :class="activeTab === 'absensi' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                                class="whitespace-nowrap py-4 px-6 border-b-2 font-bold text-sm transition">
-                            Presensi
-                        </button>
+                        @if($bimtek->status !== 'dibatalkan')
+                            <button @click="activeTab = 'absensi'"
+                                    :class="activeTab === 'absensi' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                                    class="whitespace-nowrap py-4 px-6 border-b-2 font-bold text-sm transition">
+                                Presensi
+                            </button>
+                        @endif
                         @if($bimtek->has_sertifikat)
                             <button @click="activeTab = 'sertifikat'" 
                                     :class="activeTab === 'sertifikat' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
@@ -177,6 +188,7 @@
                 </div>
 
                 {{-- Tab Content - Materi --}}
+                @if($bimtek->has_materi)
                 <div class="p-6" x-show="activeTab === 'materi'">
                     @if(!$isVerified && $isPeserta)
                         <div class="text-center py-12">
@@ -215,9 +227,10 @@
                         @endif
                     @endif
                 </div>
+                @endif
 
                 {{-- Tab Content - Tugas --}}
-                @if($bimtek->has_tugas)
+                @if($bimtek->has_tugas && $bimtek->status !== 'dibatalkan')
                     <div class="p-6" x-show="activeTab === 'tugas'">
                         @if(!$isVerified && $isPeserta)
                             <div class="text-center py-12">
@@ -252,6 +265,7 @@
                 @endif
 
                 {{-- Tab Content - Absensi --}}
+                @if($bimtek->status !== 'dibatalkan')
                 <div class="p-6" x-show="activeTab === 'absensi'">
                     @if(!$isVerified && $isPeserta)
                         <div class="text-center py-12">
@@ -300,6 +314,7 @@
                         @endif
                     @endif
                 </div>
+                @endif
 
                 {{-- Tab Content - Sertifikat --}}
                 @if($bimtek->has_sertifikat)

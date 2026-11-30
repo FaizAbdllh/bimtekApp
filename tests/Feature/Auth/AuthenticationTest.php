@@ -66,6 +66,23 @@ class AuthenticationTest extends TestCase
     }
 
     #[Test]
+    public function test_authenticated_pages_can_not_be_stored_in_browser_cache(): void
+    {
+        $user = $this->createUser();
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertOk();
+        $cacheControl = $response->headers->get('Cache-Control');
+        $this->assertNotNull($cacheControl);
+        $this->assertStringContainsString('no-cache', $cacheControl);
+        $this->assertStringContainsString('no-store', $cacheControl);
+        $this->assertStringContainsString('must-revalidate', $cacheControl);
+        $response->assertHeader('Pragma', 'no-cache');
+        $response->assertHeader('Expires', '0');
+    }
+
+    #[Test]
     public function test_users_can_logout(): void
     {
         $user = $this->createUser();
@@ -74,5 +91,6 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/');
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
     }
 }

@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class AbsensiController extends Controller
@@ -235,6 +236,8 @@ class AbsensiController extends Controller
      */
     public function scanInterface(Bimtek $bimtek, SesiAbsensi $sesi): View|RedirectResponse
     {
+        $this->ensureAttendanceAvailable($bimtek);
+
         if (! $this->isPeserta($bimtek)) {
             abort(403, 'Anda bukan peserta resmi dari kegiatan bimtek ini.');
         }
@@ -257,6 +260,8 @@ class AbsensiController extends Controller
      */
     public function scanQr(Request $request, Bimtek $bimtek, SesiAbsensi $sesi): RedirectResponse
     {
+        $this->ensureAttendanceAvailable($bimtek);
+
         if (! $this->isPeserta($bimtek)) {
             abort(403, 'Anda bukan peserta bimtek ini.');
         }
@@ -310,6 +315,8 @@ class AbsensiController extends Controller
      */
     public function hadirOnline(Request $request, Bimtek $bimtek, SesiAbsensi $sesi): RedirectResponse
     {
+        $this->ensureAttendanceAvailable($bimtek);
+
         if (! $this->isPeserta($bimtek)) {
             abort(403, 'Anda bukan peserta bimtek ini.');
         }
@@ -414,13 +421,60 @@ class AbsensiController extends Controller
             abort(404);
         }
 
+        $absensi = AbsensiPeserta::where('sesi_absensi_id', $sesi->id)
+            ->where('bimtek_id', $bimtek->id)
+            ->where('user_id', $userId)
+            ->first();
+
+        if ($absensi?->bukti_hadir_online_path) {
+            Storage::disk('public')->delete($absensi->bukti_hadir_online_path);
+        }
+
         // Hapus menggunakan Query Builder karena menggunakan Composite Primary Key
         DB::table('absensi_pesertas')
             ->where('sesi_absensi_id', $sesi->id)
+            ->where('bimtek_id', $bimtek->id)
             ->where('user_id', $userId)
             ->delete();
 
         return redirect()->back()->with('success', 'Rekor kehadiran peserta berhasil dihapus.');
+    }
+
+    public function lihatBukti(Bimtek $bimtek, SesiAbsensi $sesi, string $userId)
+    {
+        $this->ensureAttendanceAvailable($bimtek);
+
+        if ($sesi->bimtek_id !== $bimtek->id) {
+            abort(404);
+        }
+
+        $isOwner = Auth::id() === $userId;
+        if (! $this->canManage($bimtek) && ! $isOwner) {
+            abort(403, 'Anda hanya dapat melihat bukti presensi milik sendiri.');
+        }
+
+        if ($isOwner && ! $this->isPeserta($bimtek)) {
+            abort(403, 'Anda bukan peserta pada Bimtek ini.');
+        }
+
+        $absensi = AbsensiPeserta::where('sesi_absensi_id', $sesi->id)
+            ->where('bimtek_id', $bimtek->id)
+            ->where('user_id', $userId)
+            ->firstOrFail();
+
+        if (! $absensi->bukti_hadir_online_path) {
+            abort(404, 'Peserta ini tidak mengunggah bukti presensi online.');
+        }
+
+        if (! Storage::disk('public')->exists($absensi->bukti_hadir_online_path)) {
+            abort(404, 'Berkas bukti presensi tidak ditemukan.');
+        }
+
+        return Storage::disk('public')->response(
+            $absensi->bukti_hadir_online_path,
+            basename($absensi->bukti_hadir_online_path),
+            ['Content-Disposition' => 'inline; filename="'.basename($absensi->bukti_hadir_online_path).'"']
+        );
     }
 
     /**
@@ -482,6 +536,8 @@ class AbsensiController extends Controller
 
     private function authorizeAccess(Bimtek $bimtek): void
     {
+        $this->ensureAttendanceAvailable($bimtek);
+
         $user = Auth::user();
         if ($user->isAdminIt() || $user->isKepala() || $user->isPpk()) {
             return;
@@ -498,8 +554,17 @@ class AbsensiController extends Controller
 
     private function authorizeManage(Bimtek $bimtek): void
     {
+        $this->ensureAttendanceAvailable($bimtek);
+
         if (! $this->canManage($bimtek)) {
             abort(403, 'Wewenang terbatas! Hanya PIC atau Panitia Pokja yang dapat mengelola lembar absensi.');
+        }
+    }
+
+    private function ensureAttendanceAvailable(Bimtek $bimtek): void
+    {
+        if ($bimtek->status === 'dibatalkan') {
+            abort(403, 'Fitur presensi tidak tersedia karena bimtek telah dibatalkan.');
         }
     }
 }

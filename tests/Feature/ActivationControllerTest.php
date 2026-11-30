@@ -30,6 +30,7 @@ class ActivationControllerTest extends TestCase
     {
         $bimtek = Bimtek::factory()->create([
             'status' => 'registrasi',
+            'jenis_kegiatan' => 'eksternal',
             'butuh_verifikasi_dokumen' => $requiresVerification,
         ]);
 
@@ -47,6 +48,7 @@ class ActivationControllerTest extends TestCase
         /** @var \App\Models\User $user */
         $user = User::factory()->create([
             'role_id' => $this->rolePeserta->id,
+            'is_active' => true,
         ]);
 
         $response = $this->actingAs($user)
@@ -79,6 +81,7 @@ class ActivationControllerTest extends TestCase
         /** @var \App\Models\User $user */
         $user = User::factory()->create([
             'role_id' => $this->rolePeserta->id,
+            'is_active' => true,
         ]);
 
         $response = $this->actingAs($user)
@@ -102,6 +105,7 @@ class ActivationControllerTest extends TestCase
         /** @var \App\Models\User $user */
         $user = User::factory()->create([
             'role_id' => $this->rolePeserta->id,
+            'is_active' => true,
         ]);
 
         $bimtek->peserta()->attach($user->id, [
@@ -156,6 +160,70 @@ class ActivationControllerTest extends TestCase
     }
 
     #[Test]
+    public function existing_pending_participant_is_redirected_to_dashboard_after_login(): void
+    {
+        $bimtek = $this->createRegistrationBimtek();
+        $user = User::factory()->create([
+            'role_id' => $this->rolePeserta->id,
+            'password' => Hash::make('password'),
+            'is_active' => true,
+        ]);
+
+        $bimtek->peserta()->attach($user->id, [
+            'status_verifikasi' => 'pending',
+            'notified_at' => now(),
+        ]);
+
+        $this->get(route('login', ['invite_code' => $bimtek->invite_code]))->assertOk();
+
+        $response = $this->post(route('login'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect(route('dashboard'));
+        $this->assertFalse(session()->has('pending_invite_code'));
+    }
+
+    #[Test]
+    public function invited_participant_with_documents_is_redirected_to_dashboard_after_login(): void
+    {
+        $bimtek = $this->createRegistrationBimtek();
+        $user = User::factory()->create([
+            'role_id' => $this->rolePeserta->id,
+            'password' => Hash::make('password'),
+            'is_active' => true,
+        ]);
+        $syarat = $bimtek->syaratDokumens()->create([
+            'nama_dokumen' => 'Surat Tugas',
+            'is_wajib' => true,
+        ]);
+        $bimtek->peserta()->attach($user->id, [
+            'status_verifikasi' => 'invited',
+            'notified_at' => now(),
+        ]);
+
+        DB::table('dokumen_persyaratan_peserta')->insert([
+            'syarat_dokumen_id' => $syarat->id,
+            'bimtek_id' => $bimtek->id,
+            'user_id' => $user->id,
+            'file_path' => 'dokumen/surat-tugas.pdf',
+            'file_name' => 'surat-tugas.pdf',
+            'status' => 'pending',
+            'uploaded_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->get(route('login', ['invite_code' => $bimtek->invite_code]))->assertOk();
+
+        $this->post(route('login'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard'));
+    }
+
+    #[Test]
     public function user_cannot_join_bimtek_after_registration_is_closed()
     {
         $bimtek = $this->createRegistrationBimtek();
@@ -183,16 +251,41 @@ class ActivationControllerTest extends TestCase
             'user_id' => $user->id,
         ]);
     }
+
+    #[Test]
+    public function internal_bimtek_rejects_public_registration_link()
+    {
+        $bimtek = $this->createRegistrationBimtek(false);
+        $bimtek->update(['jenis_kegiatan' => 'internal']);
+
+        $this->get(route('register.invite', ['code' => $bimtek->invite_code]))
+            ->assertForbidden();
+
+        $this->post(route('register.submit'), [
+            'invite_code' => $bimtek->invite_code,
+            'name' => 'Peserta Internal',
+            'email' => 'internal@example.com',
+            'nip' => '123456789012345678',
+            'asal_instansi' => 'BBPMP',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'internal@example.com',
+        ]);
+    }
     
     #[Test]
     public function existing_account_is_not_overwritten_during_registration()
     {
-        $bimtek = $this->createRegistrationBimtek();
+        $bimtek = $this->createRegistrationBimtek(false);
 
         $user = User::factory()->create([
             'role_id' => $this->rolePeserta->id,
             'email' => 'existing@example.com',
             'password' => Hash::make('original-password'),
+            'is_active' => true,
         ]);
 
         $response = $this->post(route('register.submit'), [
