@@ -5,18 +5,12 @@
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
-            {{-- Header & Navigasi --}}
+            <x-back-link :href="route('bimtek.show', $bimtek->id)" label="Kembali ke Detail Kelas" />
+
+            {{-- Header --}}
             <div class="mb-6">
-                <a href="{{ route('bimtek.show', $bimtek->id) }}" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                    Kembali
-                </a>
-                <div class="mt-4">
-                    <h2 class="text-lg font-bold text-gray-800">Meja Pemeriksaan Berkas Syarat Peserta</h2>
-                    <p class="text-sm text-gray-500 mt-1">{{ $bimtek->judul_final ?? $bimtek->judul_rencana }}</p>
-                </div>
+                <h2 class="text-xl font-bold text-gray-800">Meja Pemeriksaan Berkas Syarat Peserta</h2>
+                <p class="text-sm text-gray-500 mt-1">{{ $bimtek->judul_final ?? $bimtek->judul_rencana }}</p>
             </div>
 
             {{-- Summary Stats Widgets --}}

@@ -5,24 +5,19 @@
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
-            {{-- Navigasi Atas & Tombol Tambah --}}
-            <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <a href="{{ route('bimtek.show', $bimtek->id) }}" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors w-fit">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                    Kembali ke Kelas
-                </a>
+            <x-back-link :href="route('bimtek.show', $bimtek->id)" label="Kembali ke Detail Kelas" />
 
-                @if($canManage)
+            {{-- Tombol Tambah --}}
+            @if($canManage)
+                <div class="mb-6 flex justify-end">
                     <a href="{{ route('bimtek.materi.create', $bimtek->id) }}" class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                         <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                         </svg>
                         Upload Materi Baru
                     </a>
-                @endif
-            </div>
+                </div>
+            @endif
 
             {{-- Ringkasan Informasi Ringkas Kegiatan --}}
             <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 mb-6">

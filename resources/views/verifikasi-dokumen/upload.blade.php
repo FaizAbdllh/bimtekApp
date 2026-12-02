@@ -7,16 +7,7 @@
 
     <div class="py-6 max-w-3xl mx-auto sm:px-6 lg:px-8">
 
-        {{-- Tombol Kembali --}}
-        <div class="mb-6">
-            <a href="{{ route('bimtek.show', $bimtek->id) }}"
-                class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-                Kembali ke Detail Bimtek
-            </a>
-        </div>
+        <x-back-link :href="route('bimtek.show', $bimtek->id)" label="Kembali ke Detail Kelas" />
         
         {{-- Judul Bimtek --}}
         <div class="mb-2">
@@ -118,7 +109,7 @@
             <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 mb-6">
                 {{-- Header Kartu: Nama Dokumen + Status --}}
                 <div class="px-6 py-4 border-b border-gray-200 bg-primary-50 flex items-center justify-between gap-4">
-                    <h3 class="text-lg font-bold text-primary-800">
+                    <h3 class="text-lg font-bold text-gray-800">
                         {{ $syarat->nama_dokumen }}
                         @if($syarat->is_wajib) <span class="text-red-500 ml-1">*</span> @endif
                     </h3>

@@ -22,6 +22,8 @@
 
     <div class="py-6 max-w-6xl mx-auto sm:px-6 lg:px-8">
         <div class="max-w-3xl mx-auto">
+            <x-back-link :href="route('bimtek.absensi.index', $bimtek->id)" label="Kembali ke Daftar Sesi" />
+
             <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100">
                 {{-- REFAKTORISASI: Kestabilan pengiriman UUID pada parameter rute update --}}
                 <form action="{{ route('bimtek.absensi.update', [$bimtek->id, $sesi->id]) }}" method="POST">
@@ -29,7 +31,7 @@
                     @method('PUT')
 
                     <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                        <h3 class="text-lg font-bold text-primary-800">Edit Sesi Absensi</h3>
+                        <h3 class="text-lg font-bold text-gray-800">Edit Sesi Absensi</h3>
                     </div>
 
                     <div class="p-6 space-y-5">

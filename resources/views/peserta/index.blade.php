@@ -18,14 +18,10 @@
                 </div>
             @endif
 
-            {{-- Baris Navigasi Atas --}}
-            <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <a href="{{ route('bimtek.show', $bimtek->id) }}" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                        Kembali ke Detail
-                    </a>
-                </div>
+            <x-back-link :href="route('bimtek.show', $bimtek->id)" label="Kembali ke Detail Kelas" />
 
+            {{-- Baris Aksi --}}
+            <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-4">
                 {{-- Aksi Sisi Kanan --}}
                 <div class="flex flex-wrap items-center gap-3">
                     {{-- Salin Link Pendaftaran Mandiri --}}
@@ -352,7 +348,7 @@
                             <form action="{{ route('bimtek.peserta.store', $bimtek->id) }}" method="POST">
                                 @csrf
                                 <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                                    <h3 class="text-lg font-bold text-primary-800" id="modal-title">Tambah Peserta dari Database</h3>
+                                    <h3 class="text-lg font-bold text-gray-800" id="modal-title">Tambah Peserta dari Database</h3>
                                 </div>
                                 <div class="p-6 space-y-5">
                                     <div>
@@ -387,7 +383,7 @@
                             <form action="{{ route('bimtek.peserta.store-new', $bimtek->id) }}" method="POST">
                                 @csrf
                                 <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                                    <h3 class="text-lg font-bold text-primary-800">Daftarkan Akun Peserta Baru</h3>
+                                    <h3 class="text-lg font-bold text-gray-800">Daftarkan Akun Peserta Baru</h3>
                                 </div>
 
                                 <div class="p-6 space-y-5">
@@ -456,7 +452,7 @@
                             <form action="{{ route('bimtek.peserta.import', $bimtek->id) }}" method="POST" enctype="multipart/form-data">
                                 @csrf
                                 <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                                    <h3 class="text-lg font-bold text-primary-800">Import Daftar Peserta (CSV)</h3>
+                                    <h3 class="text-lg font-bold text-gray-800">Import Daftar Peserta (CSV)</h3>
                                 </div>
                                 <div class="p-6 space-y-5">
                                     <div class="rounded-lg border border-primary-100 bg-primary-50 p-4">

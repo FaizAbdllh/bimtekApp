@@ -7,7 +7,7 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             {{-- Header --}}
             <div class="mb-6">
-                <h2 class="text-2xl font-bold text-gray-800">Daftar Bimtek</h2>
+                <h2 class="text-xl font-bold text-gray-800">Daftar Bimtek</h2>
                 <p class="mt-1 text-sm text-gray-600">Lihat semua daftar kelas dan pelaksanaan kegiatan bimbingan teknis aktif</p>
             </div>
 

@@ -7,6 +7,7 @@
 
     <div class="py-6">
         <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
+            <x-back-link :href="route('admin.users.index')" label="Kembali ke Daftar Pengguna" />
 
             {{-- Profil --}}
             <div class="bg-white shadow-sm rounded-xl border border-gray-100 p-6">
@@ -18,8 +19,6 @@
                     <div class="flex gap-2 shrink-0">
                         <a href="{{ route('admin.users.edit', $user->id) }}"
                            class="px-3 py-2 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100">Ubah</a>
-                        <a href="{{ route('admin.users.index') }}"
-                           class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900">Kembali</a>
                     </div>
                 </div>
 

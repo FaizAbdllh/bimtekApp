@@ -5,24 +5,7 @@
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
-            {{-- Breadcrumb --}}
-            <nav class="flex mb-6" aria-label="Breadcrumb">
-                <ol class="inline-flex items-center space-x-1 md:space-x-3">
-                    <li class="inline-flex items-center">
-                        <a href="{{ route('approval.kepala.index') }}" class="text-gray-500 hover:text-primary-600 text-sm font-medium transition-colors">
-                            Persetujuan
-                        </a>
-                    </li>
-                    <li>
-                        <div class="flex items-center">
-                            <svg class="w-5 h-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
-                            </svg>
-                            <span class="ml-1 text-sm text-gray-700 font-medium">Review</span>
-                        </div>
-                    </li>
-                </ol>
-            </nav>
+            <x-back-link :href="route('approval.kepala.index')" label="Kembali ke Daftar Peninjauan" />
 
             {{-- Status Banner --}}
             @php
@@ -64,7 +47,7 @@
                 <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
-                            <h2 class="text-lg font-bold text-primary-800">{{ $pengajuan->judul_rencana }}</h2>
+                            <h2 class="text-lg font-bold text-gray-800">{{ $pengajuan->judul_rencana }}</h2>
                             {{-- REFAKTORISASI: Mengubah relasi user menjadi pic --}}
                             <p class="mt-1 text-sm text-gray-500">Diajukan oleh <span class="text-gray-700 font-semibold">{{ $pengajuan->pic->name ?? '-' }}</span> pada {{ $pengajuan->created_at->format('d M Y, H:i') }} WIB</p>
                         </div>
@@ -265,15 +248,6 @@
                             </button>
                         </form>
                     </div>
-                </div>
-                @else
-                <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
-                    <a href="{{ route('approval.kepala.index') }}" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                        </svg>
-                        Kembali ke Daftar Peninjauan
-                    </a>
                 </div>
                 @endif
             </div>

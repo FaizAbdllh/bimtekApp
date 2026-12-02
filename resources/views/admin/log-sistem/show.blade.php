@@ -2,22 +2,15 @@
     @section('title', 'Detail Log Sistem')
 
     <x-slot name="header">
-        <div class="flex items-center gap-3">
-            {{-- Tombol Navigasi Kembali --}}
-            <a href="{{ route('admin.log-sistem.index') }}" class="p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-            </a>
-            <div>
-                <h2 class="text-xl font-bold text-gray-800">Rincian Log Audit</h2>
-                <p class="text-sm text-gray-500 mt-0.5">UUID: {{ $logSistem->id }}</p>
-            </div>
+        <div>
+            <h2 class="text-xl font-bold text-gray-800">Rincian Log Audit</h2>
+            <p class="text-sm text-gray-500 mt-0.5">UUID: {{ $logSistem->id }}</p>
         </div>
     </x-slot>
 
     <div class="py-6">
         <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+            <x-back-link :href="route('admin.log-sistem.index')" label="Kembali ke Daftar Log" />
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
 
                 {{-- Bagian Atas Kartu --}}
@@ -88,13 +81,6 @@
                             <p class="text-sm font-mono text-gray-800 whitespace-pre-wrap leading-relaxed">{{ $logSistem->pesan }}</p>
                         </div>
                     </div>
-                </div>
-
-                {{-- Footer Navigasi --}}
-                <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
-                    <a href="{{ route('admin.log-sistem.index') }}" class="inline-flex items-center text-sm font-medium text-primary-600 hover:text-primary-800 transition-colors">
-                        &larr; Kembali ke Daftar Log
-                    </a>
                 </div>
             </div>
         </div>

@@ -5,19 +5,11 @@
 
     <div class="py-6">
         <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-            {{-- Back Button --}}
-            <div class="mb-4">
-                <a href="{{ route('bimtek.show', $bimtek->id) }}" class="inline-flex items-center text-sm font-semibold text-gray-600 hover:text-gray-900 transition">
-                    <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                    Kembali ke Detail Kelas
-                </a>
-            </div>
+            <x-back-link :href="route('bimtek.show', $bimtek->id)" label="Kembali ke Detail Kelas" />
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100">
                 <div class="p-6">
-                    <h2 class="text-lg font-bold text-gray-900 mb-6">Edit Data Pelaksanaan Aktual</h2>
+                    <h2 class="text-lg font-bold text-gray-800 mb-6">Edit Data Pelaksanaan Aktual</h2>
                     
                     @php
                         $isEditable = $bimtek->isEditable();

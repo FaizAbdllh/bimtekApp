@@ -8,7 +8,7 @@
             {{-- Header dengan Tombol Tambah --}}
             <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
                 <div>
-                    <h2 class="text-2xl font-bold text-gray-800">Daftar Pengajuan</h2>
+                    <h2 class="text-xl font-bold text-gray-800">Daftar Pengajuan</h2>
                     <p class="mt-1 text-sm text-gray-500">Kelola pengajuan kegiatan bimbingan teknis dan status verifikasinya</p>
                 </div>
                 @if(Auth::user()->isPegawaiInternal())

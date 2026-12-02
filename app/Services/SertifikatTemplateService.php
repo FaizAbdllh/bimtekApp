@@ -116,7 +116,7 @@ class SertifikatTemplateService
         * { margin: 0; padding: 0; box-sizing: border-box; }
         @page { size: A4 landscape; margin: 10mm; }
         body {
-            font-family: 'Segoe UI', Arial, sans-serif;
+            font-family: 'DejaVu Sans', Arial, sans-serif;
             margin: 0;
             padding: 0;
             color: #1f2937;
@@ -151,7 +151,7 @@ class SertifikatTemplateService
             object-fit: contain;
         }
         .org-name {
-            font-size: 14px;
+            font-size: 15px;
             font-weight: bold;
             color: #003366;
             letter-spacing: 0.4px;
@@ -159,7 +159,7 @@ class SertifikatTemplateService
             margin-bottom: 2px;
         }
         .org-sub {
-            font-size: 13px;
+            font-size: 12px;
             font-weight: bold;
             color: #003366;
             margin-bottom: 2px;
@@ -186,8 +186,8 @@ class SertifikatTemplateService
         .cert-number {
             text-align: center;
             color: #003366;
-            font-size: 13px;
-            font-weight: 600;
+            font-size: 12px;
+            font-weight: bold;
             margin-bottom: 3mm;
         }
         

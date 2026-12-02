@@ -22,7 +22,8 @@
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
-            
+            <x-back-link :href="route('bimtek.tugas.index', $bimtek->id)" label="Kembali ke Daftar Tugas" />
+
             {{-- Header Aksi Atasan --}}
             <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
@@ -30,13 +31,6 @@
                     <p class="text-sm text-gray-500">Kelas: <span class="font-medium text-gray-900">{{ $bimtek->judul_final ?? $bimtek->judul_rencana }}</span></p>
                 </div>
                 <div class="flex items-center gap-2">
-                    {{-- REFAKTORISASI: Kestabilan ID rute kembali --}}
-                    <a href="{{ route('bimtek.tugas.index', $bimtek->id) }}" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                        </svg>
-                        Daftar Tugas
-                    </a>
                     @if($canModify)
                         {{-- REFAKTORISASI: Kestabilan ID rute ubah/edit tugas --}}
                         <a href="{{ route('bimtek.tugas.edit', [$bimtek->id, $tugas->id]) }}" class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">

@@ -276,24 +276,7 @@
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
-            {{-- Breadcrumb Navigasi --}}
-            <nav class="flex mb-6" aria-label="Breadcrumb">
-                <ol class="inline-flex items-center space-x-1 md:space-x-3">
-                    <li class="inline-flex items-center">
-                        <a href="{{ route('pengajuan.index') }}" class="text-gray-500 hover:text-primary-600 text-sm font-medium">
-                            Pengajuan
-                        </a>
-                    </li>
-                    <li>
-                        <div class="flex items-center">
-                            <svg class="w-5 h-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
-                            </svg>
-                            <span class="ml-1 text-sm text-gray-700 font-medium">Edit Pengajuan</span>
-                        </div>
-                    </li>
-                </ol>
-            </nav>
+            <x-back-link :href="route('pengajuan.index')" label="Kembali ke Daftar Pengajuan" />
 
             @if($pengajuan->status === 'perlu_revisi' && $pengajuan->catatan_kepala)
             <div class="mb-6 p-3 bg-orange-50 border border-orange-100 text-orange-800 text-sm rounded-lg flex items-start">
@@ -314,7 +297,7 @@
                 {{-- Section 1: Informasi Umum Kegiatan --}}
                 <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 mb-6">
                     <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                        <h3 class="text-lg font-bold text-primary-800">1. Informasi Umum Perencanaan</h3>
+                        <h3 class="text-lg font-bold text-gray-800">1. Informasi Umum Perencanaan</h3>
                     </div>
                     <div class="p-6 space-y-5">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -531,7 +514,7 @@
                 {{-- Section 2: Rancangan Anggaran Biaya (RAB) --}}
                 <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 mb-6">
                     <div class="px-6 py-4 border-b border-gray-200 bg-primary-50 flex items-center justify-between">
-                        <h3 class="text-lg font-bold text-primary-800">2. Rancangan Anggaran Biaya (RAB) SBM</h3>
+                        <h3 class="text-lg font-bold text-gray-800">2. Rancangan Anggaran Biaya (RAB) SBM</h3>
                         <button type="button" @click="addAnggaran()" class="inline-flex items-center px-4 py-2 text-sm font-semibold bg-primary-600 text-white rounded-lg hover:bg-primary-800 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
                             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
@@ -654,7 +637,7 @@
                 {{-- Section 3: Kebutuhan Fasilitas & Logistik --}}
                 <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 mb-6">
                     <div class="px-6 py-4 border-b border-gray-200 bg-primary-50 flex items-center justify-between">
-                        <h3 class="text-lg font-bold text-primary-800">3. Kebutuhan Sarana Fasilitas & Logistik</h3>
+                        <h3 class="text-lg font-bold text-gray-800">3. Kebutuhan Sarana Fasilitas & Logistik</h3>
                     </div>
                     <div class="p-6">
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

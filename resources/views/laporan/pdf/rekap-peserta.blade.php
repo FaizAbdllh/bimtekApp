@@ -13,40 +13,20 @@
             line-height: 1.4;
             color: #333;
         }
-        .header {
-            text-align: center;
-            margin-bottom: 20px;
-            border-bottom: 3px double #333;
-            padding-bottom: 15px;
-        }
-        .header img {
-            height: 60px;
-            margin-bottom: 10px;
-        }
-        .header h1 {
-            font-size: 14px;
-            margin: 0 0 5px 0;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        .header h2 {
-            font-size: 12px;
-            margin: 0;
-            font-weight: normal;
-            color: #555;
-        }
         .title {
             text-align: center;
-            margin: 20px 0;
+            margin: 18px 0 16px 0;
         }
         .title h3 {
-            font-size: 14px;
-            margin: 0 0 5px 0;
+            font-size: 15px;
+            margin: 0 0 4px 0;
             text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .title p {
             margin: 0;
-            color: #666;
+            font-size: 11px;
+            color: #555;
         }
         .info-table {
             width: 100%;
@@ -123,10 +103,7 @@
         }
     @endphp
 
-    <div class="header">
-        <h1>KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI</h1>
-        <h2>BALAI BESAR PENJAMINAN MUTU PENDIDIKAN SUMATERA BARAT</h2>
-    </div>
+    @include('laporan.pdf.partials.kop')
 
     <div class="title">
         <h3>REKAP DAFTAR PESERTA BIMTEK</h3>

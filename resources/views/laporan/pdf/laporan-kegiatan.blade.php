@@ -13,36 +13,20 @@
             line-height: 1.5;
             color: #333;
         }
-        .header {
-            text-align: center;
-            margin-bottom: 20px;
-            border-bottom: 3px double #333;
-            padding-bottom: 15px;
-        }
-        .header h1 {
-            font-size: 14px;
-            margin: 0 0 5px 0;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        .header h2 {
-            font-size: 12px;
-            margin: 0;
-            font-weight: normal;
-            color: #555;
-        }
         .title {
             text-align: center;
-            margin: 25px 0;
+            margin: 18px 0 22px 0;
         }
         .title h3 {
-            font-size: 16px;
-            margin: 0 0 5px 0;
+            font-size: 15px;
+            margin: 0 0 4px 0;
             text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .title p {
             margin: 0;
-            color: #666;
+            font-size: 11px;
+            color: #555;
         }
         .section {
             margin: 20px 0;
@@ -87,20 +71,26 @@
         table.data td.center {
             text-align: center;
         }
-        .stat-box {
-            display: inline-block;
-            padding: 10px 20px;
-            background-color: #f0f0f0;
-            margin: 5px 10px 5px 0;
-            border-radius: 5px;
-            text-align: center;
+        .stat-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 6px 0;
+            margin-top: 12px;
         }
-        .stat-box .number {
+        .stat-table td {
+            width: 16.66%;
+            padding: 10px 4px;
+            background-color: #f0f0f0;
+            border: 1px solid #ddd;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .stat-table .number {
             font-size: 20px;
             font-weight: bold;
             color: #333;
         }
-        .stat-box .label {
+        .stat-table .label {
             font-size: 9px;
             color: #666;
         }
@@ -136,10 +126,7 @@
     </style>
 </head>
 <body>
-    <div class="header">
-        <h1>KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI</h1>
-        <h2>BALAI BESAR PENJAMINAN MUTU PENDIDIKAN SUMATERA BARAT</h2>
-    </div>
+    @include('laporan.pdf.partials.kop')
 
     <div class="title">
         <h3>LAPORAN KEGIATAN BIMBINGAN TEKNIS</h3>
@@ -203,30 +190,34 @@
     {{-- Statistik --}}
     <div class="section">
         <div class="section-title">II. Statistik Kegiatan</div>
-        <div class="stat-box">
-            <div class="number">{{ $totalPeserta }}</div>
-            <div class="label">Total Peserta</div>
-        </div>
-        <div class="stat-box">
-            <div class="number">{{ $totalSesi }}</div>
-            <div class="label">Sesi Absensi</div>
-        </div>
-        <div class="stat-box">
-            <div class="number">{{ $totalTugas }}</div>
-            <div class="label">Total Tugas</div>
-        </div>
-        <div class="stat-box">
-            <div class="number">{{ $totalMateri }}</div>
-            <div class="label">Total Materi</div>
-        </div>
-        <div class="stat-box">
-            <div class="number">{{ $totalSertifikat }}</div>
-            <div class="label">Sertifikat Terbit</div>
-        </div>
-        <div class="stat-box">
-            <div class="number">{{ $avgKehadiran }}%</div>
-            <div class="label">Rata-rata Kehadiran</div>
-        </div>
+        <table class="stat-table">
+            <tr>
+                <td>
+                    <div class="number">{{ $totalPeserta }}</div>
+                    <div class="label">Total Peserta</div>
+                </td>
+                <td>
+                    <div class="number">{{ $totalSesi }}</div>
+                    <div class="label">Sesi Absensi</div>
+                </td>
+                <td>
+                    <div class="number">{{ $totalTugas }}</div>
+                    <div class="label">Total Tugas</div>
+                </td>
+                <td>
+                    <div class="number">{{ $totalMateri }}</div>
+                    <div class="label">Total Materi</div>
+                </td>
+                <td>
+                    <div class="number">{{ $totalSertifikat }}</div>
+                    <div class="label">Sertifikat Terbit</div>
+                </td>
+                <td>
+                    <div class="number">{{ $avgKehadiran }}%</div>
+                    <div class="label">Rata-rata Kehadiran</div>
+                </td>
+            </tr>
+        </table>
     </div>
 
     {{-- Daftar Peserta --}}

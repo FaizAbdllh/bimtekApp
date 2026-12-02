@@ -3,7 +3,7 @@
 
     <x-slot name="header">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">
+            <h2 class="text-xl font-bold text-gray-800">
                 Pusat Pelaporan & Ekspor Data
             </h2>
         </div>
@@ -29,7 +29,7 @@
                                 </svg>
                             </div>
                             <div>
-                                <h3 class="font-bold text-gray-900">Rekapitulasi Anggota</h3>
+                                <h3 class="text-base font-bold text-gray-800">Rekapitulasi Anggota</h3>
                                 <p class="text-xs text-gray-400 font-medium">Biodata profil & asal instansi peserta</p>
                             </div>
                         </div>
@@ -64,7 +64,7 @@
                                 </svg>
                             </div>
                             <div>
-                                <h3 class="font-bold text-gray-900">Rekapitulasi Presensi</h3>
+                                <h3 class="text-base font-bold text-gray-800">Rekapitulasi Presensi</h3>
                                 <p class="text-xs text-gray-400 font-medium">Matriks kehadiran sesi kelas</p>
                             </div>
                         </div>
@@ -99,7 +99,7 @@
                                 </svg>
                             </div>
                             <div>
-                                <h3 class="font-bold text-gray-900">Rekapitulasi Nilai Tugas</h3>
+                                <h3 class="text-base font-bold text-gray-800">Rekapitulasi Nilai Tugas</h3>
                                 <p class="text-xs text-gray-400 font-medium">Batas kelulusan syarat sertifikat</p>
                             </div>
                         </div>
@@ -131,7 +131,7 @@
                                 </svg>
                             </div>
                             <div>
-                                <h3 class="font-bold text-gray-900">Buku Laporan Kegiatan</h3>
+                                <h3 class="text-base font-bold text-gray-800">Buku Laporan Kegiatan</h3>
                                 <p class="text-xs text-gray-400 font-medium">Berkas komplit pertanggungjawaban</p>
                             </div>
                         </div>
@@ -164,7 +164,7 @@
                                 </svg>
                             </div>
                             <div>
-                                <h3 class="font-bold text-gray-900">Daftar Agenda Kolektif</h3>
+                                <h3 class="text-base font-bold text-gray-800">Daftar Agenda Kolektif</h3>
                                 <p class="text-xs text-gray-400 font-medium">Matriks rekapitulasi realisasi DIPA</p>
                             </div>
                         </div>

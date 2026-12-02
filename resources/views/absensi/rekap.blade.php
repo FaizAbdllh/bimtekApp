@@ -21,20 +21,16 @@
     </x-slot>
 
     <div class="py-6 max-w-6xl mx-auto sm:px-6 lg:px-8">
-        {{-- Page Header dengan Tombol Aksi --}}
-        <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <x-back-link :href="route('bimtek.absensi.index', $bimtek->id)" label="Kembali ke Daftar Sesi" />
+
+        {{-- Page Header --}}
+        <div class="mb-6">
             <div>
                 {{-- REFAKTORISASI: Fallback judul rencana usulan --}}
                 <p class="text-sm font-semibold text-gray-700">
                     Kegiatan:
                     <span class="text-gray-900 font-medium">{{ $bimtek->judul_final ?? $bimtek->judul_rencana }}</span>
                 </p>
-            </div>
-            <div>
-                {{-- REFAKTORISASI: Kestabilan UUID parameter rute kembali --}}
-                <a href="{{ route('bimtek.absensi.index', $bimtek->id) }}" class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
-                    Kembali
-                </a>
             </div>
         </div>
 

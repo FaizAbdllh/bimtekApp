@@ -31,16 +31,7 @@
                 </ol>
             </nav>
 
-            {{-- Tombol Navigasi Kembali --}}
-            <div class="mb-6">
-                {{-- REFAKTORISASI: Kestabilan ID rute kembali --}}
-                <a href="{{ route('bimtek.show', $bimtek->id) }}" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                    Kembali ke Kelas
-                </a>
-            </div>
+            <x-back-link :href="route('bimtek.show', $bimtek->id)" label="Kembali ke Detail Kelas" />
 
             {{-- Informasi Kegiatan --}}
             {{-- REFAKTORISASI: Fallback judul rencana usulan --}}
@@ -160,7 +151,7 @@
             @if($canManage && $bimtek->has_sertifikat)
                 <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100 mb-6">
                     <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                        <h3 class="text-lg font-bold text-primary-800">Panel Penerbitan Dokumen Massal</h3>
+                        <h3 class="text-lg font-bold text-gray-800">Panel Penerbitan Dokumen Massal</h3>
                         <p class="mt-1 text-sm text-gray-500">Saring dan pilih baris nama peserta yang layak lulus untuk dilakukan pembentukan file PDF otomatis.</p>
                     </div>
 

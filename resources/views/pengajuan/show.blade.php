@@ -5,24 +5,7 @@
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
-            {{-- Breadcrumb --}}
-            <nav class="flex mb-6" aria-label="Breadcrumb">
-                <ol class="inline-flex items-center space-x-1 md:space-x-3">
-                    <li class="inline-flex items-center">
-                        <a href="{{ route('pengajuan.index') }}" class="text-gray-500 hover:text-primary-600 text-sm font-medium">
-                            Pengajuan
-                        </a>
-                    </li>
-                    <li>
-                        <div class="flex items-center">
-                            <svg class="w-5 h-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
-                            </svg>
-                            <span class="ml-1 text-sm text-gray-700 font-medium">Detail</span>
-                        </div>
-                    </li>
-                </ol>
-            </nav>
+            <x-back-link :href="route('pengajuan.index')" label="Kembali ke Daftar Pengajuan" />
 
             {{-- Status Banner (Stepper Visual Alur Birokrasi) --}}
             @php
@@ -196,7 +179,7 @@
                 <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
                     <div class="flex items-start justify-between">
                         <div>
-                            <h2 class="text-lg font-bold text-primary-800">{{ $pengajuan->judul_rencana }}</h2>
+                            <h2 class="text-lg font-bold text-gray-800">{{ $pengajuan->judul_rencana }}</h2>
                             {{-- REFAKTORISASI: Mengubah relasi user menjadi pic --}}
                             <p class="mt-1 text-sm text-gray-500">Diusulkan oleh <span class="text-gray-700 font-semibold">{{ $pengajuan->pic->name ?? '-' }}</span> pada {{ $pengajuan->created_at->format('d M Y, H:i') }} WIB</p>
                         </div>
@@ -390,13 +373,6 @@
                         </div>
 
                         <div class="flex items-center justify-end space-x-3 w-full sm:w-auto">
-                            <a href="{{ route('pengajuan.index') }}" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                                </svg>
-                                Kembali
-                            </a>
-
                             {{-- REFAKTORISASI: Menyesuaikan parameter properti pic_user_id, status, dan kata kunci 'draft_pic' --}}
                             @if((Auth::id() === $pengajuan->pic_user_id || Auth::user()->isAdminIt()) && in_array($pengajuan->status, ['draft_pic', 'diajukan', 'perlu_revisi']))
                                 <a href="{{ route('pengajuan.edit', $pengajuan->id) }}" class="inline-flex items-center justify-center px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white font-semibold text-sm rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">

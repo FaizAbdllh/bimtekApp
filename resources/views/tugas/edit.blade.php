@@ -5,21 +5,12 @@
 
     <div class="py-6">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
-            {{-- Tombol Navigasi Kembali --}}
-            <div class="mb-6">
-                {{-- REFAKTORISASI: Kestabilan UUID parameter rute kembali ke detail tugas --}}
-                <a href="{{ route('bimtek.tugas.show', [$bimtek->id, $tugas->id]) }}" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                    Kembali ke Detail Tugas
-                </a>
-            </div>
+            <x-back-link :href="route('bimtek.tugas.show', [$bimtek->id, $tugas->id])" label="Kembali ke Detail Tugas" />
 
             {{-- Main Form Card Container --}}
             <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100">
                 <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                    <h2 class="text-lg font-bold text-primary-800">Koreksi Informasi Lembar Kerja</h2>
+                    <h2 class="text-lg font-bold text-gray-800">Koreksi Informasi Lembar Kerja</h2>
                     {{-- REFAKTORISASI: Fallback judul rencana usulan --}}
                     <p class="mt-1 text-sm text-gray-500">Bimtek: <span class="font-medium text-gray-900">{{ $bimtek->judul_final ?? $bimtek->judul_rencana }}</span></p>
                 </div>

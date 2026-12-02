@@ -6,20 +6,14 @@
     <div class="py-6">
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
 
-            {{-- Navigasi --}}
-            <div class="mb-6">
-                <a href="{{ route('admin.users.index') }}"
-                   class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                    Kembali ke Daftar Pengguna
-                </a>
-            </div>
+            <x-back-link :href="route('admin.users.index')" label="Kembali ke Daftar Pengguna" />
 
             {{-- Formulir --}}
             <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100">
 
                 {{-- Header Form --}}
                 <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                    <h2 class="text-lg font-bold text-primary-800">
+                    <h2 class="text-lg font-bold text-gray-800">
                         Formulir Pengguna Baru
                     </h2>
                     <p class="mt-1 text-sm text-gray-500">

@@ -14,36 +14,19 @@
             line-height: 1.3;
             color: #333;
         }
-        .header {
-            text-align: center;
-            margin-bottom: 15px;
-            border-bottom: 3px double #333;
-            padding-bottom: 10px;
-        }
-        .header h1 {
-            font-size: 12px;
-            margin: 0 0 3px 0;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        .header h2 {
-            font-size: 10px;
-            margin: 0;
-            font-weight: normal;
-            color: #555;
-        }
         .title {
             text-align: center;
-            margin: 15px 0;
+            margin: 10px 0 12px 0;
         }
         .title h3 {
-            font-size: 12px;
+            font-size: 13px;
             margin: 0 0 3px 0;
             text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .title p {
             margin: 0;
-            color: #666;
+            color: #555;
             font-size: 10px;
         }
         .info {
@@ -145,10 +128,7 @@
         }
     @endphp
 
-    <div class="header">
-        <h1>KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI</h1>
-        <h2>BALAI BESAR PENJAMINAN MUTU PENDIDIKAN SUMATERA BARAT</h2>
-    </div>
+    @include('laporan.pdf.partials.kop', ['compact' => true])
 
     <div class="title">
         <h3>REKAP NILAI TUGAS PESERTA BIMTEK</h3>

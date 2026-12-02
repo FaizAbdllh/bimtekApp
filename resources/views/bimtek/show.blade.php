@@ -88,15 +88,7 @@
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
-            {{-- Tombol Kembali --}}
-            <div class="mb-4">
-                <a href="{{ route('bimtek.index') }}" class="{{ $btnGhost }} -ml-4">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                    Kembali ke Daftar Kelas
-                </a>
-            </div>
+            <x-back-link :href="route('bimtek.index')" label="Kembali ke Daftar Kelas" />
 
             <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
                 {{-- ============ KOLOM UTAMA ============ --}}

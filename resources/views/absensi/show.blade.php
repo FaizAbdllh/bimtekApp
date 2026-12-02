@@ -34,6 +34,7 @@
     </x-slot>
 
     <div class="py-6 max-w-6xl mx-auto sm:px-6 lg:px-8">
+        <x-back-link :href="route('bimtek.absensi.index', $bimtek->id)" label="Kembali ke Daftar Sesi" />
 
         {{-- Page Header dengan Tombol Kendali Aksi --}}
         <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -47,15 +48,6 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('bimtek.absensi.index', $bimtek->id) }}"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                    </svg>
-                    Kembali
-                </a>
-
                 @if($canModify)
                     {{-- TOMBOL BARU: Munculkan Layar QR Code jika mode bukan online murni --}}
                     @if($bimtek->mode_pelaksanaan !== 'online')

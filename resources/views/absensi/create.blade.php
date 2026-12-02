@@ -51,12 +51,13 @@
     </x-slot>
 
     <div class="py-6 max-w-3xl mx-auto sm:px-6 lg:px-8">
+        <x-back-link :href="route('bimtek.absensi.index', $bimtek->id)" label="Kembali ke Daftar Sesi" />
 
         <div class="bg-white overflow-hidden shadow-sm rounded-xl border border-gray-100">
 
             {{-- Form Header --}}
             <div class="px-6 py-4 border-b border-gray-200 bg-primary-50">
-                <h3 class="text-lg font-bold text-primary-800">
+                <h3 class="text-lg font-bold text-gray-800">
                     Informasi Sesi Absensi
                 </h3>
 

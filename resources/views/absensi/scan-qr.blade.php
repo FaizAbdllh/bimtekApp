@@ -5,21 +5,13 @@
 
     <div class="py-6">
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
-            {{-- Tombol Kembali --}}
-            <div class="mb-4">
-                <a href="{{ route('bimtek.absensi.show', [$bimtek->id, $sesi->id]) }}" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-100 font-bold text-xs uppercase tracking-wide transition shadow-sm">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                    Kembali
-                </a>
-            </div>
+            <x-back-link :href="route('bimtek.absensi.show', [$bimtek->id, $sesi->id])" label="Kembali ke Sesi" />
 
             {{-- Main Scanner Card Container --}}
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100">
                 <div class="p-6">
                     <div class="text-center mb-6">
-                        <h2 class="text-xl font-bold text-gray-900 mb-1">{{ $sesi->nama_sesi }}</h2>
+                        <h2 class="text-xl font-bold text-gray-800 mb-1">{{ $sesi->nama_sesi }}</h2>
                         <p class="text-xs font-semibold text-primary-600 uppercase tracking-wider">{{ $bimtek->judul_final ?? $bimtek->judul_rencana }}</p>
                     </div>
 
