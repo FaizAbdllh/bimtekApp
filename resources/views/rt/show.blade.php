@@ -79,7 +79,7 @@
                         Daftar Kebutuhan Fasilitas Kerja Lapangan
                     </h3>
 
-                    @if($pengajuan->fasilitasLogistiks->count() > 0)
+                    @if($pengajuan->fasilitasLogistiks->count() > 0 && $pengajuan->isUpdatableByRt())
                         {{-- REFAKTORISASI: Menyematkan ID pada parameter route update untuk kestabilan UUID --}}
                         <form action="{{ route('rt.update', $pengajuan->id) }}" method="POST">
                             @csrf
@@ -143,6 +143,10 @@
                                 </button>
                             </div>
                         </form>
+                    @elseif($pengajuan->fasilitasLogistiks->count() > 0)
+                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
+                            Perubahan pemenuhan fasilitas dikunci pada status kegiatan saat ini.
+                        </div>
                     @else
                         <div class="text-center py-8">
                             <svg class="h-12 w-12 mx-auto text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">

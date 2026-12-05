@@ -90,8 +90,13 @@ class DashboardController extends Controller
 
     protected function getRtData(): array
     {
+        $dashboardStatuses = array_values(array_diff(
+            Bimtek::RT_UPDATABLE_STATUSES,
+            ['disetujui_final']
+        ));
+
         // 1. Hitung statistik HANYA untuk kegiatan yang meminta fasilitas logistik
-        $stats = Bimtek::whereIn('status', ['persiapan', 'registrasi', 'persiapan_selesai', 'berlangsung'])
+        $stats = Bimtek::whereIn('status', $dashboardStatuses)
             ->whereHas('fasilitasLogistiks') // <-- KUNCI 1: Cegah kebocoran data kosong
             ->selectRaw("
                 SUM(CASE WHEN status_rt IN ('belum_dipenuhi', 'sebagian_dipenuhi') THEN 1 ELSE 0 END) as belum_dipenuhi,
@@ -105,7 +110,7 @@ class DashboardController extends Controller
             
             // 2. Data Tabel "Menunggu Pemenuhan" (To-Do List Harian)
             'recentPengajuan' => Bimtek::with('pic')
-                ->whereIn('status', ['persiapan', 'registrasi', 'persiapan_selesai', 'berlangsung'])
+                ->whereIn('status', $dashboardStatuses)
                 ->whereHas('fasilitasLogistiks') // <-- KUNCI 2: Pastikan tabel juga sinkron
                 ->whereIn('status_rt', ['belum_dipenuhi', 'sebagian_dipenuhi']) // <-- KUNCI 3: Sembunyikan yang sudah selesai agar meja kerja RT bersih
                 ->orderBy('tanggal_mulai_rencana', 'asc') // <-- KUNCI 4: Urutkan dari tanggal acara yang paling dekat, bukan yang paling baru dibuat

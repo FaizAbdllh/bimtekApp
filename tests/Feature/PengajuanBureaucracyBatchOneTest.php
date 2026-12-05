@@ -320,7 +320,6 @@ class PengajuanBureaucracyBatchOneTest extends TestCase
         string $revisionOrigin,
         ?string $kepalaApprovedAt
     ): void {
-        // BUG? Pasca-revisi PPK, penanda kepala_approved_at saat ini mengarahkan status ke disetujui_kepala.
         $pic = $this->createUser('Pegawai Internal');
         $pengajuan = Bimtek::factory()->create([
             'pic_user_id' => $pic->id,
@@ -452,7 +451,6 @@ class PengajuanBureaucracyBatchOneTest extends TestCase
     #[DataProvider('invalidPengajuanUpdateStatuses')]
     public function test_aturan_pengajuan_update_menolak_semua_status_non_editable(string $status): void
     {
-        // BUG? Dataset "diajukan" saat ini masih diterima dan diubah oleh update.
         $pic = $this->createUser('Pegawai Internal');
         $pengajuan = Bimtek::factory()->create([
             'pic_user_id' => $pic->id,
@@ -578,8 +576,6 @@ class PengajuanBureaucracyBatchOneTest extends TestCase
         string $status,
         string $actorType
     ): void {
-        // BUG? PIC dan Admin IT saat ini masih dapat menghapus disetujui_kepala, disetujui_ppk,
-        // ditolak, dibatalkan, registrasi, dan persiapan_selesai.
         $pic = $this->createUser('Pegawai Internal');
         $actor = $actorType === 'Admin IT'
             ? $this->createUser('Admin IT')

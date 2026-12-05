@@ -21,7 +21,6 @@ class PengajuanBureaucracyBatchThreeTest extends TestCase
         string $status,
         bool $shouldDisplay
     ): void {
-        // BUG? Status registrasi dan persiapan_selesai tidak masuk whitelist RT index.
         $rt = $this->createUser('Koordinator RT');
         $pengajuan = $this->createPengajuanWithFacilities($status);
 
@@ -53,7 +52,6 @@ class PengajuanBureaucracyBatchThreeTest extends TestCase
         string $status,
         bool $isAllowed
     ): void {
-        // BUG? Status disetujui_kepala, disetujui_ppk, dan dibatalkan masih diterima oleh RT show.
         $rt = $this->createUser('Koordinator RT');
         $pengajuan = $this->createPengajuanWithFacilities($status);
 
@@ -88,7 +86,6 @@ class PengajuanBureaucracyBatchThreeTest extends TestCase
         string $status,
         bool $isAllowed
     ): void {
-        // BUG? Status disetujui_kepala, disetujui_ppk, dibatalkan, dan selesai masih diterima oleh RT update.
         $rt = $this->createUser('Koordinator RT');
         $pengajuan = $this->createPengajuanWithFacilities($status);
         $facility = $pengajuan->fasilitasLogistiks->first();

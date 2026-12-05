@@ -15,6 +15,34 @@ class Bimtek extends Model
 {
     use HasFactory, HasUuids;
 
+    public const PENGAJUAN_EDITABLE_STATUSES = [
+        'draft_pic',
+        'perlu_revisi',
+    ];
+
+    public const PENGAJUAN_DELETABLE_STATUSES = [
+        'draft_pic',
+        'diajukan',
+        'perlu_revisi',
+    ];
+
+    public const RT_VIEWABLE_STATUSES = [
+        'disetujui_final',
+        'persiapan',
+        'registrasi',
+        'persiapan_selesai',
+        'berlangsung',
+        'selesai',
+    ];
+
+    public const RT_UPDATABLE_STATUSES = [
+        'disetujui_final',
+        'persiapan',
+        'registrasi',
+        'persiapan_selesai',
+        'berlangsung',
+    ];
+
     protected $table = 'bimteks';
 
     protected $fillable = [
@@ -74,6 +102,26 @@ class Bimtek extends Model
         'kepala_approved_at' => 'datetime',
         'ppk_approved_at' => 'datetime',
     ];
+
+    public function isPengajuanEditable(): bool
+    {
+        return in_array($this->status, self::PENGAJUAN_EDITABLE_STATUSES, true);
+    }
+
+    public function isPengajuanDeletable(): bool
+    {
+        return in_array($this->status, self::PENGAJUAN_DELETABLE_STATUSES, true);
+    }
+
+    public function isViewableByRt(): bool
+    {
+        return in_array($this->status, self::RT_VIEWABLE_STATUSES, true);
+    }
+
+    public function isUpdatableByRt(): bool
+    {
+        return in_array($this->status, self::RT_UPDATABLE_STATUSES, true);
+    }
 
     public function getInviteLinkAttribute(): ?string
     {

@@ -217,7 +217,7 @@ class PengajuanController extends Controller
             abort(403, 'Anda tidak memiliki akses untuk mengedit pengajuan ini.');
         }
 
-        if (!in_array($pengajuan->status, ['draft_pic', 'diajukan', 'perlu_revisi'])) {
+        if (! $pengajuan->isPengajuanEditable()) {
             return redirect()
                 ->route('pengajuan.show', $pengajuan->id)
                 ->with('error', 'Pengajuan tidak dapat diedit karena sudah diproses.');
@@ -247,7 +247,7 @@ class PengajuanController extends Controller
             abort(403, 'Anda tidak memiliki akses untuk mengupdate pengajuan ini.');
         }
 
-        if (!in_array($pengajuan->status, ['draft_pic', 'diajukan', 'perlu_revisi'])) {
+        if (! $pengajuan->isPengajuanEditable()) {
             return redirect()
                 ->route('pengajuan.show', $pengajuan->id)
                 ->with('error', 'Pengajuan tidak dapat diupdate karena sudah diproses.');
@@ -267,7 +267,7 @@ class PengajuanController extends Controller
             if ($isDraft) {
                 $validated['status'] = 'draft_pic';
             } elseif ($pengajuan->status === 'perlu_revisi') {
-                $validated['status'] = $pengajuan->kepala_approved_at ? 'disetujui_kepala' : 'diajukan';
+                $validated['status'] = 'diajukan';
             } elseif ($pengajuan->status === 'draft_pic') {
                 $validated['status'] = 'diajukan';
             }
@@ -383,10 +383,10 @@ class PengajuanController extends Controller
             abort(403, 'Anda tidak memiliki akses untuk menghapus pengajuan ini.');
         }
 
-        if (in_array($pengajuan->status, ['disetujui_final', 'persiapan', 'berlangsung', 'selesai'])) {
+        if (! $pengajuan->isPengajuanDeletable()) {
             return redirect()
                 ->route('pengajuan.index')
-                ->with('error', 'Pengajuan tidak dapat dihapus karena sudah diproses ke tahap pelaksanaan.');
+                ->with('error', 'Pengajuan tidak dapat dihapus pada status saat ini.');
         }
 
         $pengajuan->delete();

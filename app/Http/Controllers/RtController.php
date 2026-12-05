@@ -16,7 +16,7 @@ class RtController extends Controller
     {
         // Menggunakan model Bimtek, mengubah status_pengajuan menjadi status, dan user menjadi pic
         $query = Bimtek::with(['pic', 'fasilitasLogistiks'])
-            ->whereIn('status', ['disetujui_final', 'persiapan', 'berlangsung', 'selesai']) // RT tetap bisa melihat data meskipun bimtek sudah berjalan
+            ->whereIn('status', Bimtek::RT_VIEWABLE_STATUSES)
             ->whereHas('fasilitasLogistiks'); // Hanya tampilkan kegiatan yang meminta fasilitas logistik
 
         // Filter berdasarkan status pemenuhan RT
@@ -47,7 +47,7 @@ class RtController extends Controller
         ];
 
         // Optimasi query agregasi statistik Rumah Tangga langsung dari model Bimtek
-        $baseQuery = Bimtek::whereIn('status', ['disetujui_final', 'persiapan', 'berlangsung', 'selesai'])
+        $baseQuery = Bimtek::whereIn('status', Bimtek::RT_VIEWABLE_STATUSES)
             ->whereHas('fasilitasLogistiks');
 
         $stats = $baseQuery->selectRaw("
@@ -64,8 +64,7 @@ class RtController extends Controller
      */
     public function show(Bimtek $pengajuan): View
     {
-        // Mengubah pengecekan status berdasarkan transisi state baru
-        if (in_array($pengajuan->status, ['draft_pic', 'diajukan', 'perlu_revisi', 'ditolak'])) {
+        if (! $pengajuan->isViewableByRt()) {
             abort(403, 'Akses ditolak. Kegiatan ini belum disetujui final oleh Pejabat PPK.');
         }
 
@@ -79,7 +78,7 @@ class RtController extends Controller
      */
     public function update(Request $request, Bimtek $pengajuan): RedirectResponse
     {
-        if (in_array($pengajuan->status, ['draft_pic', 'diajukan', 'perlu_revisi', 'ditolak'])) {
+        if (! $pengajuan->isUpdatableByRt()) {
             return back()->with('error', 'Gagal memproses. Kegiatan belum disetujui final.');
         }
 
