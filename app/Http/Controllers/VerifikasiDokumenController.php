@@ -114,7 +114,7 @@ class VerifikasiDokumenController extends Controller
                 ->first();
             $oldPath = $oldDokumen?->file_path;
 
-            $filePath = $file->store("dokumen-persyaratan/{$bimtek->id}", 'public');
+            $filePath = $file->store("dokumen-persyaratan/{$bimtek->id}", config('filesystems.upload_disk'));
             if ($filePath === false) {
                 abort(500, 'Gagal menyimpan dokumen. Silakan coba lagi.');
             }
@@ -134,7 +134,7 @@ class VerifikasiDokumenController extends Controller
             );
 
             if ($oldPath && ! DokumenPersyaratanPeserta::where('file_path', $oldPath)->exists()) {
-                Storage::disk('public')->delete($oldPath);
+                Storage::disk(config('filesystems.upload_disk'))->delete($oldPath);
             }
         }
 
@@ -339,7 +339,7 @@ class VerifikasiDokumenController extends Controller
             ->where('syarat_dokumen_id', $syaratId)
             ->firstOrFail();
 
-        return Storage::disk('public')->download($dokumen->file_path, $dokumen->file_name);
+        return Storage::disk(config('filesystems.upload_disk'))->download($dokumen->file_path, $dokumen->file_name);
     }
 
     /**
@@ -362,8 +362,8 @@ class VerifikasiDokumenController extends Controller
             ->where('syarat_dokumen_id', $syaratId)
             ->firstOrFail();
 
-        $filePath = Storage::disk('public')->path($dokumen->file_path);
-        $mimeType = Storage::disk('public')->mimeType($dokumen->file_path);
+        $filePath = Storage::disk(config('filesystems.upload_disk'))->path($dokumen->file_path);
+        $mimeType = Storage::disk(config('filesystems.upload_disk'))->mimeType($dokumen->file_path);
 
         if (! in_array($mimeType, ['application/pdf', 'image/jpeg', 'image/png'], true)) {
             abort(415, 'Format berkas tidak mendukung pratinjau. Silakan gunakan tombol unduh.');

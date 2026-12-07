@@ -23,7 +23,7 @@ class SuratUndanganWorkflowTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
 
         $roleInternal = Role::create(['nama_peran' => 'Pegawai Internal']);
         $this->pic = User::factory()->create(['role_id' => $roleInternal->id]);
@@ -56,7 +56,7 @@ class SuratUndanganWorkflowTest extends TestCase
         $this->assertNotNull($bimtek->file_surat_undangan_path);
         $this->assertSame($this->pic->id, $bimtek->file_surat_undangan_uploaded_by);
         $this->assertNotNull($bimtek->file_surat_undangan_uploaded_at);
-        Storage::disk('public')->assertExists($bimtek->file_surat_undangan_path);
+        Storage::disk(config('filesystems.upload_disk'))->assertExists($bimtek->file_surat_undangan_path);
     }
 
     #[Test]
@@ -154,8 +154,8 @@ class SuratUndanganWorkflowTest extends TestCase
             $bimtek->file_surat_undangan_uploaded_by
         );
 
-        Storage::disk('public')->assertMissing($oldPath);
-        Storage::disk('public')->assertExists(
+        Storage::disk(config('filesystems.upload_disk'))->assertMissing($oldPath);
+        Storage::disk(config('filesystems.upload_disk'))->assertExists(
             $bimtek->file_surat_undangan_path
         );
     }

@@ -50,7 +50,7 @@
                                 Masuk ke SI Bimtek untuk melihat jadwal, materi, dan informasi kegiatan.
                             </p>
 
-                            @if($bimtek->file_surat_undangan_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($bimtek->file_surat_undangan_path))
+                            @if($bimtek->file_surat_undangan_path && \Illuminate\Support\Facades\Storage::disk(config('filesystems.upload_disk'))->exists($bimtek->file_surat_undangan_path))
                                 <div class="notice notice-success">
                                     <strong>Surat undangan terlampir</strong>
                                     Surat undangan resmi tersedia pada lampiran email dalam format PDF.

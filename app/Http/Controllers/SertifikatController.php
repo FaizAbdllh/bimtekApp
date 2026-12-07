@@ -150,7 +150,7 @@ class SertifikatController extends Controller
                     $created = true;
                     break;
                 } catch (QueryException $e) {
-                    Storage::disk('public')->delete($filePath);
+                    Storage::disk(config('filesystems.upload_disk'))->delete($filePath);
 
                     if (! $this->isDuplicateNomorException($e)) {
                         throw $e;
@@ -199,7 +199,7 @@ class SertifikatController extends Controller
             abort(404, 'Data sertifikat tidak ditemukan.');
         }
 
-        if (! $sertifikat->file_path || ! Storage::disk('public')->exists($sertifikat->file_path)) {
+        if (! $sertifikat->file_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($sertifikat->file_path)) {
             abort(404, 'File sertifikat tidak ditemukan.');
         }
 
@@ -212,7 +212,7 @@ class SertifikatController extends Controller
         $tanggal = $sertifikat->tanggal_terbit->format('d-m-Y');
         $filename = "sertifikat_{$nomorClean}_{$namaPeserta}_{$tanggal}.{$extension}";
 
-        $path = Storage::disk('public')->path($sertifikat->file_path);
+        $path = Storage::disk(config('filesystems.upload_disk'))->path($sertifikat->file_path);
 
         return response()->download($path, $filename);
     }
@@ -243,11 +243,11 @@ class SertifikatController extends Controller
             abort(404, 'Data sertifikat tidak ditemukan.');
         }
 
-        if (! $sertifikat->file_path || ! Storage::disk('public')->exists($sertifikat->file_path)) {
+        if (! $sertifikat->file_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($sertifikat->file_path)) {
             abort(404, 'File sertifikat tidak ditemukan.');
         }
 
-        $path = Storage::disk('public')->path($sertifikat->file_path);
+        $path = Storage::disk(config('filesystems.upload_disk'))->path($sertifikat->file_path);
 
         return response()->file($path, [
             'Content-Type' => 'application/pdf',
@@ -268,7 +268,7 @@ class SertifikatController extends Controller
 
         // Delete file
         if ($sertifikat->file_path) {
-            Storage::disk('public')->delete($sertifikat->file_path);
+            Storage::disk(config('filesystems.upload_disk'))->delete($sertifikat->file_path);
         }
 
         // Tabel memakai composite key, jadi hapus lewat kedua kolom kuncinya (Model::delete() memakai kolom id)
@@ -356,7 +356,7 @@ class SertifikatController extends Controller
 
         // Create directory if not exists
         $directory = "sertifikat/bimtek-{$bimtek->id}";
-        Storage::disk('public')->makeDirectory($directory);
+        Storage::disk(config('filesystems.upload_disk'))->makeDirectory($directory);
         $safeNomor = str_replace(['/', '\\'], '-', $nomorSertifikat);
 
         try {
@@ -371,7 +371,7 @@ class SertifikatController extends Controller
             if ($pdfOutput !== '' && str_starts_with($pdfOutput, '%PDF')) {
                 $filename = "sertifikat_{$safeNomor}_{$pesertaId}.pdf";
                 $filePath = "{$directory}/{$filename}";
-                Storage::disk('public')->put($filePath, $pdfOutput);
+                Storage::disk(config('filesystems.upload_disk'))->put($filePath, $pdfOutput);
 
                 Log::debug('Sertifikat PDF generated', [
                     'bimtek_id' => $bimtek->id,

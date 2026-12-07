@@ -5,7 +5,6 @@ namespace App\Models;
 // HAPUS trait HasUuids dari import
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Database\Eloquent\Builder;
 
 class DokumenPersyaratanPeserta extends Model
@@ -82,7 +81,11 @@ class DokumenPersyaratanPeserta extends Model
      */
     public function getFileUrlAttribute(): string
     {
-        return Storage::url($this->file_path);
+        return route('bimtek.verifikasi-dokumen.preview', [
+            $this->bimtek_id,
+            $this->user_id,
+            $this->syarat_dokumen_id,
+        ]);
     }
 
     /**

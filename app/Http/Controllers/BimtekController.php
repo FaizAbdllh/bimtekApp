@@ -490,11 +490,11 @@ class BimtekController extends Controller
         // 4. Hapus dokumen lama jika ada untuk menghemat storage
         if ($bimtek->file_surat_undangan_path) {
             
-            Storage::disk('public')->delete($bimtek->file_surat_undangan_path);
+            Storage::disk(config('filesystems.upload_disk'))->delete($bimtek->file_surat_undangan_path);
         }
 
         // 5. Eksekusi Upload dan Pembaruan Database
-        $path = $request->file('surat_draft')->store('surat-undangan', 'public');
+        $path = $request->file('surat_draft')->store('surat-undangan', config('filesystems.upload_disk'));
         
         $bimtek->update([
             'file_surat_undangan_path' => $path,
@@ -513,14 +513,14 @@ class BimtekController extends Controller
     {
         $this->authorizeAccess($bimtek);
 
-        if (! $bimtek->file_surat_undangan_path || ! Storage::disk('public')->exists($bimtek->file_surat_undangan_path)) {
+        if (! $bimtek->file_surat_undangan_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($bimtek->file_surat_undangan_path)) {
             return back()->with('error', 'Berkas fisik surat undangan belum diunggah.');
         }
 
         // PERBAIKAN: Fallback ke judul_rencana jika judul_final belum diisi oleh panitia
         $namaJudul = $bimtek->judul_final ?? $bimtek->judul_rencana ?? 'Kegiatan Bimtek';
 
-        return response()->file(Storage::disk('public')->path($bimtek->file_surat_undangan_path), [
+        return response()->file(Storage::disk(config('filesystems.upload_disk'))->path($bimtek->file_surat_undangan_path), [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="Surat Undangan - ' . $namaJudul . '.pdf"',
         ]);
@@ -530,14 +530,14 @@ class BimtekController extends Controller
     {
         $this->authorizeAccess($bimtek);
 
-        if (! $bimtek->file_surat_undangan_path || ! Storage::disk('public')->exists($bimtek->file_surat_undangan_path)) {
+        if (! $bimtek->file_surat_undangan_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($bimtek->file_surat_undangan_path)) {
             return back()->with('error', 'Berkas fisik surat undangan tidak ditemukan.');
         }
 
         // PERBAIKAN: Fallback ke judul_rencana jika judul_final belum diisi oleh panitia
         $namaJudul = $bimtek->judul_final ?? $bimtek->judul_rencana ?? 'Kegiatan Bimtek';
 
-        return Storage::disk('public')->download($bimtek->file_surat_undangan_path, "Surat Undangan - {$namaJudul}.pdf");
+        return Storage::disk(config('filesystems.upload_disk'))->download($bimtek->file_surat_undangan_path, "Surat Undangan - {$namaJudul}.pdf");
     }
 
 

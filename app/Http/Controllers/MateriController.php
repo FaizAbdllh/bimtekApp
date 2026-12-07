@@ -31,9 +31,8 @@ class MateriController extends Controller
         $isVerified = false;
         if ($isPeserta && $bimtek->butuh_verifikasi_dokumen) {
             $user = Auth::user();
-            $pivot = $bimtek->users()
+            $pivot = $bimtek->peserta()
                 ->where('users.id', $user->id)
-                ->where('bimtek_user.peran_kontekstual', 'peserta')
                 ->first();
             $statusVerifikasi = $pivot?->pivot->status_verifikasi ?? 'invited';
             $isVerified = $statusVerifikasi === 'verified';
@@ -82,7 +81,7 @@ class MateriController extends Controller
         ]);
 
         // Upload file
-        $path = $request->file('file')->store("materi/bimtek-{$bimtek->id}", 'public');
+        $path = $request->file('file')->store("materi/bimtek-{$bimtek->id}", config('filesystems.upload_disk'));
 
         Materi::create([
             'bimtek_id' => $bimtek->id,
@@ -137,9 +136,9 @@ class MateriController extends Controller
         if ($request->hasFile('file')) {
             // Delete old file
             if ($materi->file_path) {
-                Storage::disk('public')->delete($materi->file_path);
+                Storage::disk(config('filesystems.upload_disk'))->delete($materi->file_path);
             }
-            $validated['file_path'] = $request->file('file')->store("materi/bimtek-{$bimtek->id}", 'public');
+            $validated['file_path'] = $request->file('file')->store("materi/bimtek-{$bimtek->id}", config('filesystems.upload_disk'));
         }
 
         unset($validated['file']);
@@ -161,7 +160,7 @@ class MateriController extends Controller
 
         // Delete file
         if ($materi->file_path) {
-            Storage::disk('public')->delete($materi->file_path);
+            Storage::disk(config('filesystems.upload_disk'))->delete($materi->file_path);
         }
 
         $materi->delete();
@@ -180,11 +179,11 @@ class MateriController extends Controller
         $this->authorizeAccess($bimtek);
         $this->ensureMateriOwnership($bimtek, $materi);
 
-        if (! $materi->file_path || ! Storage::disk('public')->exists($materi->file_path)) {
+        if (! $materi->file_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($materi->file_path)) {
             return back()->with('error', 'File tidak ditemukan.');
         }
 
-        return Storage::disk('public')->download($materi->file_path, $materi->judul.'.'.pathinfo($materi->file_path, PATHINFO_EXTENSION));
+        return Storage::disk(config('filesystems.upload_disk'))->download($materi->file_path, $materi->judul.'.'.pathinfo($materi->file_path, PATHINFO_EXTENSION));
     }
 
     /**
@@ -196,30 +195,20 @@ class MateriController extends Controller
         $this->authorizeAccess($bimtek);
         $this->ensureMateriOwnership($bimtek, $materi);
 
-        if (! $materi->file_path || ! Storage::disk('public')->exists($materi->file_path)) {
+        if (! $materi->file_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($materi->file_path)) {
             return back()->with('error', 'File tidak ditemukan.');
         }
 
         $ext = strtolower(pathinfo($materi->file_path, PATHINFO_EXTENSION));
-        $fileUrl = Storage::disk('public')->url($materi->file_path);
-        $fullUrl = url($fileUrl);
-
         // PDF - langsung buka di browser
         if ($ext === 'pdf') {
-            return response()->file(Storage::disk('public')->path($materi->file_path), [
+            return response()->file(Storage::disk(config('filesystems.upload_disk'))->path($materi->file_path), [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'inline; filename="'.$materi->judul.'.pdf"',
             ]);
         }
 
-        // Office files (DOC, DOCX, PPT, PPTX, XLS, XLSX) - gunakan Google Docs Viewer
-        if (in_array($ext, ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'])) {
-            $googleViewerUrl = 'https://docs.google.com/viewer?url='.urlencode($fullUrl).'&embedded=true';
-
-            return redirect()->away($googleViewerUrl);
-        }
-
-        // Untuk file lain (ZIP, RAR) - langsung download
+        // Office dan arsip hanya tersedia sebagai unduhan melalui route berotorisasi.
         return $this->download($bimtek, $materi);
     }
 

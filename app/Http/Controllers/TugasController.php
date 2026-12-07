@@ -91,7 +91,7 @@ class TugasController extends Controller
         // Upload file if exists
         $filePath = null;
         if ($request->hasFile('file_instruksi')) {
-            $filePath = $request->file('file_instruksi')->store("tugas/bimtek-{$bimtek->id}", 'public');
+            $filePath = $request->file('file_instruksi')->store("tugas/bimtek-{$bimtek->id}", config('filesystems.upload_disk'));
         }
 
         Tugas::create([
@@ -173,9 +173,9 @@ class TugasController extends Controller
         if ($request->hasFile('file_instruksi')) {
             // Delete old file
             if ($tugas->file_instruksi_path) {
-                Storage::disk('public')->delete($tugas->file_instruksi_path);
+                Storage::disk(config('filesystems.upload_disk'))->delete($tugas->file_instruksi_path);
             }
-            $validated['file_instruksi_path'] = $request->file('file_instruksi')->store("tugas/bimtek-{$bimtek->id}", 'public');
+            $validated['file_instruksi_path'] = $request->file('file_instruksi')->store("tugas/bimtek-{$bimtek->id}", config('filesystems.upload_disk'));
         }
 
         unset($validated['file_instruksi']);
@@ -197,13 +197,13 @@ class TugasController extends Controller
 
         // Delete file instruksi
         if ($tugas->file_instruksi_path) {
-            Storage::disk('public')->delete($tugas->file_instruksi_path);
+            Storage::disk(config('filesystems.upload_disk'))->delete($tugas->file_instruksi_path);
         }
 
         // Delete all pengumpulan files
         foreach ($tugas->pengumpulanTugas as $pengumpulan) {
             if ($pengumpulan->file_jawaban_path) {
-                Storage::disk('public')->delete($pengumpulan->file_jawaban_path);
+                Storage::disk(config('filesystems.upload_disk'))->delete($pengumpulan->file_jawaban_path);
             }
         }
 
@@ -223,13 +223,13 @@ class TugasController extends Controller
         $this->authorizeAccess($bimtek);
         $this->ensureTugasOwnership($bimtek, $tugas);
 
-        if (! $tugas->file_instruksi_path || ! Storage::disk('public')->exists($tugas->file_instruksi_path)) {
+        if (! $tugas->file_instruksi_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($tugas->file_instruksi_path)) {
             return back()->with('error', 'File tidak ditemukan.');
         }
 
         $ext = pathinfo($tugas->file_instruksi_path, PATHINFO_EXTENSION);
 
-        return Storage::disk('public')->download($tugas->file_instruksi_path, $tugas->judul.'_instruksi.'.$ext);
+        return Storage::disk(config('filesystems.upload_disk'))->download($tugas->file_instruksi_path, $tugas->judul.'_instruksi.'.$ext);
     }
 
     /**
@@ -241,30 +241,20 @@ class TugasController extends Controller
         $this->authorizeAccess($bimtek);
         $this->ensureTugasOwnership($bimtek, $tugas);
 
-        if (! $tugas->file_instruksi_path || ! Storage::disk('public')->exists($tugas->file_instruksi_path)) {
+        if (! $tugas->file_instruksi_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($tugas->file_instruksi_path)) {
             return back()->with('error', 'File tidak ditemukan.');
         }
 
         $ext = strtolower(pathinfo($tugas->file_instruksi_path, PATHINFO_EXTENSION));
-        $fileUrl = Storage::disk('public')->url($tugas->file_instruksi_path);
-        $fullUrl = url($fileUrl);
-
         // PDF - langsung buka di browser
         if ($ext === 'pdf') {
-            return response()->file(Storage::disk('public')->path($tugas->file_instruksi_path), [
+            return response()->file(Storage::disk(config('filesystems.upload_disk'))->path($tugas->file_instruksi_path), [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'inline; filename="'.$tugas->judul.'_instruksi.pdf"',
             ]);
         }
 
-        // Office files - gunakan Google Docs Viewer
-        if (in_array($ext, ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'])) {
-            $googleViewerUrl = 'https://docs.google.com/viewer?url='.urlencode($fullUrl).'&embedded=true';
-
-            return redirect()->away($googleViewerUrl);
-        }
-
-        // Untuk file lain - langsung download
+        // Office dan arsip hanya tersedia sebagai unduhan melalui route berotorisasi.
         return $this->downloadInstruksi($bimtek, $tugas);
     }
 
@@ -310,7 +300,7 @@ class TugasController extends Controller
         ]);
 
         // Upload file
-        $filePath = $request->file('file_jawaban')->store("pengumpulan/bimtek-{$bimtek->id}/tugas-{$tugas->id}", 'public');
+        $filePath = $request->file('file_jawaban')->store("pengumpulan/bimtek-{$bimtek->id}/tugas-{$tugas->id}", config('filesystems.upload_disk'));
 
         // MENGGUNAKAN QUERY BUILDER AGAR AMAN DENGAN COMPOSITE PK
         DB::table('pengumpulan_tugas')->updateOrInsert(
@@ -351,14 +341,14 @@ class TugasController extends Controller
             abort(403, 'Anda tidak memiliki akses ke file ini.');
         }
 
-        if (! $pengumpulan->file_jawaban_path || ! Storage::disk('public')->exists($pengumpulan->file_jawaban_path)) {
+        if (! $pengumpulan->file_jawaban_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($pengumpulan->file_jawaban_path)) {
             return back()->with('error', 'File tidak ditemukan.');
         }
 
         $ext = pathinfo($pengumpulan->file_jawaban_path, PATHINFO_EXTENSION);
         $filename = $tugas->judul.'_'.$user->name.'.'.$ext;
 
-        return Storage::disk('public')->download($pengumpulan->file_jawaban_path, $filename);
+        return Storage::disk(config('filesystems.upload_disk'))->download($pengumpulan->file_jawaban_path, $filename);
     }
 
     /**
@@ -381,30 +371,20 @@ class TugasController extends Controller
             abort(403, 'Anda tidak memiliki akses ke file ini.');
         }
 
-        if (! $pengumpulan->file_jawaban_path || ! Storage::disk('public')->exists($pengumpulan->file_jawaban_path)) {
+        if (! $pengumpulan->file_jawaban_path || ! Storage::disk(config('filesystems.upload_disk'))->exists($pengumpulan->file_jawaban_path)) {
             return back()->with('error', 'File tidak ditemukan.');
         }
 
         $ext = strtolower(pathinfo($pengumpulan->file_jawaban_path, PATHINFO_EXTENSION));
-        $fileUrl = Storage::disk('public')->url($pengumpulan->file_jawaban_path);
-        $fullUrl = url($fileUrl);
-
         // PDF - langsung buka di browser
         if ($ext === 'pdf') {
-            return response()->file(Storage::disk('public')->path($pengumpulan->file_jawaban_path), [
+            return response()->file(Storage::disk(config('filesystems.upload_disk'))->path($pengumpulan->file_jawaban_path), [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'inline; filename="jawaban.pdf"',
             ]);
         }
 
-        // Office files - gunakan Google Docs Viewer
-        if (in_array($ext, ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'])) {
-            $googleViewerUrl = 'https://docs.google.com/viewer?url='.urlencode($fullUrl).'&embedded=true';
-
-            return redirect()->away($googleViewerUrl);
-        }
-
-        // Untuk file lain - langsung download
+        // Office dan arsip hanya tersedia sebagai unduhan melalui route berotorisasi.
         return $this->downloadJawaban($bimtek, $tugas, $user);
     }
 

@@ -34,7 +34,7 @@ class BimtekStateMachineValidationTest extends TestCase
         parent::setUp();
 
         // Mencegah file terunggah ke storage asli selama pengujian
-        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
 
         $this->roleInternal = Role::create(['nama_peran' => 'Pegawai Internal']);
 
@@ -79,7 +79,7 @@ class BimtekStateMachineValidationTest extends TestCase
         $dummyPath = 'surat-undangan/surat-dummy.pdf';
 
         // 2. Suntikkan file fisik kosong ke dalam Fake Storage agar fungsi Storage::exists() bernilai true
-        Storage::disk('public')->put($dummyPath, 'Isi file dummy');
+        Storage::disk(config('filesystems.upload_disk'))->put($dummyPath, 'Isi file dummy');
 
         // 3. Update database dengan path tersebut
         $this->bimtek->update([

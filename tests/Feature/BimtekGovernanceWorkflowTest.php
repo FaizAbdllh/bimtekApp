@@ -409,7 +409,7 @@ class BimtekGovernanceWorkflowTest extends TestCase
     #[Test]
     public function panitia_can_view_online_attendance_proof(): void
     {
-        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
         $participantRole = Role::create(['nama_peran' => 'Peserta Eksternal']);
         $participant = User::factory()->create(['role_id' => $participantRole->id]);
         $this->bimtek->update([
@@ -427,7 +427,7 @@ class BimtekGovernanceWorkflowTest extends TestCase
             'user_id' => $this->panitia->id,
         ]);
         $proofPath = 'absensi-bukti-online/bukti-'.$participant->id.'.png';
-        Storage::disk('public')->put($proofPath, 'image-data');
+        Storage::disk(config('filesystems.upload_disk'))->put($proofPath, 'image-data');
         AbsensiPeserta::create([
             'sesi_absensi_id' => $sesi->id,
             'bimtek_id' => $this->bimtek->id,
@@ -452,7 +452,7 @@ class BimtekGovernanceWorkflowTest extends TestCase
     #[Test]
     public function participant_cannot_open_other_attendance_proofs(): void
     {
-        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
         $participantRole = Role::create(['nama_peran' => 'Peserta Eksternal']);
         $participant = User::factory()->create([
             'role_id' => $participantRole->id,
@@ -489,7 +489,7 @@ class BimtekGovernanceWorkflowTest extends TestCase
     #[Test]
     public function participant_can_view_own_attendance_proof(): void
     {
-        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
         $participantRole = Role::create(['nama_peran' => 'Peserta Eksternal']);
         $participant = User::factory()->create([
             'role_id' => $participantRole->id,
@@ -510,7 +510,7 @@ class BimtekGovernanceWorkflowTest extends TestCase
             'status_verifikasi' => 'verified',
         ]);
         $proofPath = 'absensi-bukti-online/bukti-'.$participant->id.'.png';
-        Storage::disk('public')->put($proofPath, 'image-data');
+        Storage::disk(config('filesystems.upload_disk'))->put($proofPath, 'image-data');
         AbsensiPeserta::create([
             'sesi_absensi_id' => $sesi->id,
             'bimtek_id' => $this->bimtek->id,

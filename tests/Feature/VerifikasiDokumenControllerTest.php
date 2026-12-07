@@ -72,7 +72,7 @@ class VerifikasiDokumenControllerTest extends TestCase
             'notified_at' => now(),
         ]);
 
-        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
     }
 
     #[Test]
@@ -122,7 +122,7 @@ class VerifikasiDokumenControllerTest extends TestCase
 
         // Check file exists
         $dokumen = DokumenPersyaratanPeserta::first();
-        Storage::disk('public')->assertExists($dokumen->file_path);
+        Storage::disk(config('filesystems.upload_disk'))->assertExists($dokumen->file_path);
 
         // Check peserta status updated
         $this->assertDatabaseHas('bimtek_pesertas', [
@@ -152,8 +152,8 @@ class VerifikasiDokumenControllerTest extends TestCase
 
         $this->assertCount(2, $documents);
         $this->assertNotSame($documents[$this->suratTugas->id]->file_path, $documents[$this->sppd->id]->file_path);
-        $this->assertSame("%PDF-1.4\nsurat", Storage::disk('public')->get($documents[$this->suratTugas->id]->file_path));
-        $this->assertSame("%PDF-1.4\nsppd", Storage::disk('public')->get($documents[$this->sppd->id]->file_path));
+        $this->assertSame("%PDF-1.4\nsurat", Storage::disk(config('filesystems.upload_disk'))->get($documents[$this->suratTugas->id]->file_path));
+        $this->assertSame("%PDF-1.4\nsppd", Storage::disk(config('filesystems.upload_disk'))->get($documents[$this->sppd->id]->file_path));
     }
 
     #[Test]
@@ -478,7 +478,7 @@ class VerifikasiDokumenControllerTest extends TestCase
     #[Test]
     public function pic_can_preview_pdf_inline_and_download_it_separately()
     {
-        Storage::disk('public')->put('test/doc.pdf', "%PDF-1.4\n%%EOF\n");
+        Storage::disk(config('filesystems.upload_disk'))->put('test/doc.pdf', "%PDF-1.4\n%%EOF\n");
         DokumenPersyaratanPeserta::create([
             'bimtek_id' => $this->bimtek->id,
             'user_id' => $this->peserta->id,
@@ -508,7 +508,7 @@ class VerifikasiDokumenControllerTest extends TestCase
     public function uploaded_image_can_be_previewed_inline()
     {
         $image = UploadedFile::fake()->image('surat_tugas.png');
-        $path = $image->storeAs('test', 'doc.png', 'public');
+        $path = $image->storeAs('test', 'doc.png', config('filesystems.upload_disk'));
         DokumenPersyaratanPeserta::create([
             'bimtek_id' => $this->bimtek->id,
             'user_id' => $this->peserta->id,
@@ -529,7 +529,7 @@ class VerifikasiDokumenControllerTest extends TestCase
     #[Test]
     public function peserta_can_download_own_document()
     {
-        Storage::disk('public')->put('test/doc.pdf', 'test content');
+        Storage::disk(config('filesystems.upload_disk'))->put('test/doc.pdf', 'test content');
 
         $dokumen = DokumenPersyaratanPeserta::create([
             'bimtek_id' => $this->bimtek->id,
@@ -575,7 +575,7 @@ class VerifikasiDokumenControllerTest extends TestCase
     #[Test]
     public function pic_can_download_any_document()
     {
-        Storage::disk('public')->put('test/doc.pdf', 'test content');
+        Storage::disk(config('filesystems.upload_disk'))->put('test/doc.pdf', 'test content');
 
         $dokumen = DokumenPersyaratanPeserta::create([
             'bimtek_id' => $this->bimtek->id,
@@ -607,7 +607,7 @@ class VerifikasiDokumenControllerTest extends TestCase
             'uploaded_at' => now(),
         ]);
 
-        Storage::disk('public')->put($oldDokumen->file_path, 'old content');
+        Storage::disk(config('filesystems.upload_disk'))->put($oldDokumen->file_path, 'old content');
 
         // Upload new file
         $newFile = UploadedFile::fake()->create('new_surat_tugas.pdf', 500, 'application/pdf');
@@ -621,7 +621,7 @@ class VerifikasiDokumenControllerTest extends TestCase
         $response->assertRedirect();
 
         // Old file should be deleted
-        Storage::disk('public')->assertMissing($oldDokumen->file_path);
+        Storage::disk(config('filesystems.upload_disk'))->assertMissing($oldDokumen->file_path);
 
         // New document should exist
         $newDokumen = DokumenPersyaratanPeserta::where('syarat_dokumen_id', $this->suratTugas->id)
@@ -630,6 +630,6 @@ class VerifikasiDokumenControllerTest extends TestCase
             ->first();
 
         $this->assertEquals('pending', $newDokumen->status);
-        Storage::disk('public')->assertExists($newDokumen->file_path);
+        Storage::disk(config('filesystems.upload_disk'))->assertExists($newDokumen->file_path);
     }
 }

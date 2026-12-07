@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PesertaAddedToBimtekMail;
+use App\Mail\PesertaBimtekInvitedMail;
+use App\Mail\PesertaCredentialsMail;
 use App\Models\AbsensiPeserta;
 use App\Models\Bimtek;
 use App\Models\DokumenPersyaratanPeserta;
@@ -92,7 +95,7 @@ class Batch2Stage0ProbeTest extends TestCase
     {
         // BUG? Semua unggahan pengguna wajib berada di private_uploads dan public harus tetap kosong.
         Storage::fake('public');
-        Storage::fake('private_uploads');
+        Storage::fake(config('filesystems.upload_disk'));
 
         [$storedPath, $authorizedUser, $readUrl] = match ($flow) {
             'registration-document' => $this->uploadDocumentDuringRegistration(),
@@ -112,7 +115,7 @@ class Batch2Stage0ProbeTest extends TestCase
             Storage::disk('public')->allFiles(),
             "BUG? Alur {$flow} masih menyimpan unggahan pada disk public."
         );
-        Storage::disk('private_uploads')->assertExists($storedPath);
+        Storage::disk(config('filesystems.upload_disk'))->assertExists($storedPath);
     }
 
     public static function uploadFlowProvider(): array
@@ -126,6 +129,84 @@ class Batch2Stage0ProbeTest extends TestCase
             'bukti presensi online' => ['online-attendance-proof'],
             'surat undangan' => ['invitation-letter'],
             'sertifikat' => ['certificate'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('officePreviewProvider')]
+    public function test_aturan_preview_office_mengunduh_tanpa_google_viewer(string $flow): void
+    {
+        // BUG? Preview Office harus menjadi unduhan melalui route, tanpa redirect Google atau URL /storage publik.
+        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
+
+        [$user, $url] = match ($flow) {
+            'material-office' => $this->createOfficeMaterialPreview(),
+            'task-instruction-office' => $this->createOfficeInstructionPreview(),
+            'task-submission-office' => $this->createOfficeSubmissionPreview(),
+        };
+
+        $response = $this->actingAs($user)->get($url);
+
+        $response->assertOk();
+        $this->assertFalse($response->isRedirect(), 'BUG? Preview Office tidak boleh redirect ke Google Viewer.');
+        $this->assertStringNotContainsString('docs.google.com', (string) $response->headers->get('Location'));
+        $this->assertStringNotContainsString('/storage/', $response->getContent());
+        $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
+    }
+
+    public static function officePreviewProvider(): array
+    {
+        return [
+            'materi' => ['material-office'],
+            'instruksi tugas' => ['task-instruction-office'],
+            'jawaban tugas' => ['task-submission-office'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('invitationMailProvider')]
+    public function test_aturan_lampiran_email_surat_undangan_tetap_sama_dari_private_uploads(string $mailClass): void
+    {
+        // BUG? Lampiran surat undangan harus tetap tersedia dan identik setelah penyimpanan dipindahkan.
+        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
+
+        [$pic, $participant, $bimtek] = $this->createManagedBimtek('persiapan');
+        $content = "%PDF-1.4\nsurat-private\n%%EOF";
+        $path = 'surat-undangan/surat-private.pdf';
+        Storage::disk(config('filesystems.upload_disk'))->put($path, $content);
+        $bimtek->update([
+            'file_surat_undangan_path' => $path,
+            'judul_final' => 'Bimtek Lampiran Privat',
+        ]);
+
+        $mail = match ($mailClass) {
+            PesertaAddedToBimtekMail::class => new PesertaAddedToBimtekMail($bimtek->fresh(), $participant, route('login')),
+            PesertaBimtekInvitedMail::class => new PesertaBimtekInvitedMail($bimtek->fresh(), $participant, 'https://example.test/upload'),
+            PesertaCredentialsMail::class => new PesertaCredentialsMail($participant, 'secret-password', $bimtek->fresh()),
+        };
+
+        $attachments = $mail->attachments();
+        $this->assertCount(1, $attachments, "BUG? {$mailClass} harus memiliki lampiran surat undangan.");
+
+        [$attachedData, $options] = $attachments[0]->attachWith(
+            fn ($path) => [$path, ['as' => $attachments[0]->as, 'mime' => $attachments[0]->mime]],
+            fn ($data) => [$data(), ['as' => $attachments[0]->as, 'mime' => $attachments[0]->mime]],
+        );
+
+        $this->assertSame($content, $attachedData);
+        $this->assertSame(strlen($content), strlen($attachedData));
+        $this->assertSame('application/pdf', $options['mime']);
+        $this->assertStringEndsWith('.pdf', $options['as']);
+    }
+
+    public static function invitationMailProvider(): array
+    {
+        return [
+            'PesertaAddedToBimtekMail' => [PesertaAddedToBimtekMail::class],
+            'PesertaBimtekInvitedMail' => [PesertaBimtekInvitedMail::class],
+            'PesertaCredentialsMail' => [PesertaCredentialsMail::class],
         ];
     }
 
@@ -377,6 +458,65 @@ class Batch2Stage0ProbeTest extends TestCase
             $participant,
             route('bimtek.sertifikat.preview', [$bimtek, $participant]),
         ];
+    }
+
+    private function createOfficeMaterialPreview(): array
+    {
+        [$pic, $participant, $bimtek] = $this->createManagedBimtek('persiapan', [
+            'has_materi' => true,
+        ]);
+        $path = "materi/bimtek-{$bimtek->id}/materi-office.docx";
+        Storage::disk(config('filesystems.upload_disk'))->put($path, 'office-content');
+
+        $material = Materi::create([
+            'bimtek_id' => $bimtek->id,
+            'judul' => 'Materi Office',
+            'tipe' => 'materi',
+            'file_path' => $path,
+        ]);
+
+        return [$participant, route('bimtek.materi.preview', [$bimtek, $material])];
+    }
+
+    private function createOfficeInstructionPreview(): array
+    {
+        [$pic, $participant, $bimtek] = $this->createManagedBimtek('persiapan', [
+            'has_tugas' => true,
+        ]);
+        $path = "tugas/bimtek-{$bimtek->id}/instruksi-office.docx";
+        Storage::disk(config('filesystems.upload_disk'))->put($path, 'office-content');
+
+        $task = Tugas::create([
+            'bimtek_id' => $bimtek->id,
+            'judul' => 'Instruksi Office',
+            'deadline' => now()->addDay(),
+            'file_instruksi_path' => $path,
+        ]);
+
+        return [$participant, route('bimtek.tugas.preview-instruksi', [$bimtek, $task])];
+    }
+
+    private function createOfficeSubmissionPreview(): array
+    {
+        [$pic, $participant, $bimtek] = $this->createManagedBimtek('berlangsung', [
+            'has_tugas' => true,
+        ]);
+        $task = Tugas::create([
+            'bimtek_id' => $bimtek->id,
+            'judul' => 'Jawaban Office',
+            'deadline' => now()->addDay(),
+        ]);
+        $path = "pengumpulan/bimtek-{$bimtek->id}/tugas-{$task->id}/jawaban-office.docx";
+        Storage::disk(config('filesystems.upload_disk'))->put($path, 'office-content');
+
+        PengumpulanTugas::create([
+            'bimtek_id' => $bimtek->id,
+            'tugas_id' => $task->id,
+            'user_id' => $participant->id,
+            'file_jawaban_path' => $path,
+        ]);
+
+        return [$pic, route('bimtek.tugas.preview-jawaban', [$bimtek, $task, $participant])];
     }
 
     private function createManagedBimtek(string $status, array $attributes = []): array

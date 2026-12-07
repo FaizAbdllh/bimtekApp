@@ -383,7 +383,7 @@ class Bimtek extends Model
         // 14. Surat Undangan sudah diunggah
         if (empty($this->file_surat_undangan_path)) {
             $errors[] = 'Dokumen surat undangan resmi belum diunggah.';
-        } elseif (! Storage::disk('public')->exists($this->file_surat_undangan_path)) {
+        } elseif (! Storage::disk(config('filesystems.upload_disk'))->exists($this->file_surat_undangan_path)) {
             $errors[] = 'File fisik surat undangan tidak ditemukan di server (kemungkinan terhapus/korup). Harap unggah ulang dokumen.';
         }
 

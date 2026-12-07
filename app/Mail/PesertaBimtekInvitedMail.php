@@ -61,14 +61,14 @@ class PesertaBimtekInvitedMail extends Mailable
     public function attachments(): array
     {
         $path = $this->bimtek->file_surat_undangan_path;
-        if (! $path || ! Storage::disk('public')->exists($path)) {
+        if (! $path || ! Storage::disk(config('filesystems.upload_disk'))->exists($path)) {
             return [];
         }
 
         $safeJudul = Str::slug($this->bimtek->judul_final ?: 'bimtek');
 
         return [
-            Attachment::fromStorageDisk('public', $path)
+            Attachment::fromStorageDisk(config('filesystems.upload_disk'), $path)
                 ->as("surat-undangan-{$safeJudul}.pdf")
                 ->withMime('application/pdf'),
         ];

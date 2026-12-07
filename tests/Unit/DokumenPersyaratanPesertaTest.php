@@ -8,7 +8,6 @@ use App\Models\SyaratDokumen;
 use App\Models\User;
 use App\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -143,10 +142,13 @@ class DokumenPersyaratanPesertaTest extends TestCase
     public function get_file_url_returns_correct_url()
     {
         $dokumen = new DokumenPersyaratanPeserta([
+            'bimtek_id' => 'bimtek-a',
+            'user_id' => 'user-a',
+            'syarat_dokumen_id' => 'syarat-a',
             'file_path' => 'dokumen_persyaratan/test.pdf',
         ]);
 
-        $expectedUrl = Storage::url('dokumen_persyaratan/test.pdf');
+        $expectedUrl = route('bimtek.verifikasi-dokumen.preview', ['bimtek-a', 'user-a', 'syarat-a']);
         $this->assertEquals($expectedUrl, $dokumen->file_url);
     }
 

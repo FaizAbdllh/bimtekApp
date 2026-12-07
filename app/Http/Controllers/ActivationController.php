@@ -173,7 +173,7 @@ class ActivationController extends Controller
             if ($bimtek->butuh_verifikasi_dokumen && $request->hasFile('dokumen')) {
                 foreach ($request->file('dokumen') as $syaratId => $file) {
                     if ($file && $file->isValid()) {
-                        $path = $file->store("dokumen-persyaratan/{$bimtek->id}", 'public');
+                        $path = $file->store("dokumen-persyaratan/{$bimtek->id}", config('filesystems.upload_disk'));
 
                         DokumenPersyaratanPeserta::updateOrCreate(
                             [

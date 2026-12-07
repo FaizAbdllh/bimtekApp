@@ -353,7 +353,7 @@ class AbsensiController extends Controller
             return redirect()->back()->with('info', 'Anda sudah tercatat hadir pada sesi ini.');
         }
 
-        $buktiPath = $validated['bukti_hadir_online']->store('absensi-bukti-online', 'public');
+        $buktiPath = $validated['bukti_hadir_online']->store('absensi-bukti-online', config('filesystems.upload_disk'));
 
         // DISIMPAN MENGGUNAKAN QUERY BUILDER AGAR AMAN DENGAN COMPOSITE PK
         DB::table('absensi_pesertas')->insert([
@@ -429,7 +429,7 @@ class AbsensiController extends Controller
             ->first();
 
         if ($absensi?->bukti_hadir_online_path) {
-            Storage::disk('public')->delete($absensi->bukti_hadir_online_path);
+            Storage::disk(config('filesystems.upload_disk'))->delete($absensi->bukti_hadir_online_path);
         }
 
         // Hapus menggunakan Query Builder karena menggunakan Composite Primary Key
@@ -468,11 +468,11 @@ class AbsensiController extends Controller
             abort(404, 'Peserta ini tidak mengunggah bukti presensi online.');
         }
 
-        if (! Storage::disk('public')->exists($absensi->bukti_hadir_online_path)) {
+        if (! Storage::disk(config('filesystems.upload_disk'))->exists($absensi->bukti_hadir_online_path)) {
             abort(404, 'Berkas bukti presensi tidak ditemukan.');
         }
 
-        return Storage::disk('public')->response(
+        return Storage::disk(config('filesystems.upload_disk'))->response(
             $absensi->bukti_hadir_online_path,
             basename($absensi->bukti_hadir_online_path),
             ['Content-Disposition' => 'inline; filename="'.basename($absensi->bukti_hadir_online_path).'"']

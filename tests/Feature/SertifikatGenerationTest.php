@@ -46,7 +46,7 @@ class SertifikatGenerationTest extends TestCase
     #[Test]
     public function pic_can_generate_certificate_while_bimtek_is_running(): void
     {
-        Storage::fake('public');
+        Storage::fake(config('filesystems.upload_disk'));
         [$pic, $bimtek, $participant] = $this->createBimtekWithEligibleParticipant('berlangsung');
 
         $this->actingAs($pic)
