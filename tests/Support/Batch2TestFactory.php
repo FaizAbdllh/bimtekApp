@@ -3,9 +3,11 @@
 namespace Tests\Support;
 
 use App\Models\Bimtek;
+use App\Models\AbsensiPeserta;
 use App\Models\Materi;
 use App\Models\PengumpulanTugas;
 use App\Models\Role;
+use App\Models\SesiAbsensi;
 use App\Models\Tugas;
 use App\Models\User;
 use Carbon\Carbon;
@@ -141,6 +143,8 @@ class Batch2TestFactory
         return [
             'tugas' => DB::table('tugas')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
             'materis' => DB::table('materis')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'sesi' => DB::table('sesi_absensis')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'absensi' => DB::table('absensi_pesertas')->orderBy('sesi_absensi_id')->orderBy('user_id')->get()->map(fn ($row) => (array) $row)->all(),
             'pengumpulan' => DB::table('pengumpulan_tugas')->orderBy('tugas_id')->orderBy('user_id')->get()->map(fn ($row) => (array) $row)->all(),
             'files' => collect(Storage::disk(config('filesystems.upload_disk'))->allFiles())
                 ->sort()
@@ -160,6 +164,44 @@ class Batch2TestFactory
             'tipe' => 'materi',
             'file_path' => $path,
         ]);
+    }
+
+    public static function session(Bimtek $bimtek, string $status = 'terbuka', ?string $qr = null): SesiAbsensi
+    {
+        return SesiAbsensi::create([
+            'bimtek_id' => $bimtek->id,
+            'nama_sesi' => 'Sesi Audit '.str()->upper(str()->random(5)),
+            'status' => $status,
+            'user_id' => $bimtek->pic_user_id,
+            'qr_code' => $qr,
+            'qr_generated_at' => $qr ? now() : null,
+        ]);
+    }
+
+    public static function attendance(
+        Bimtek $bimtek,
+        SesiAbsensi $session,
+        User $participant,
+        ?string $proofPath = null
+    ): AbsensiPeserta {
+        if ($proofPath) {
+            Storage::disk(config('filesystems.upload_disk'))->put($proofPath, 'proof');
+        }
+
+        DB::table('absensi_pesertas')->insert([
+            'sesi_absensi_id' => $session->id,
+            'bimtek_id' => $bimtek->id,
+            'user_id' => $participant->id,
+            'bukti_hadir_online_path' => $proofPath,
+            'status_kehadiran' => 'hadir',
+            'waktu_presensi' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return AbsensiPeserta::where('sesi_absensi_id', $session->id)
+            ->where('user_id', $participant->id)
+            ->firstOrFail();
     }
 
     private static function role(string $name): Role
