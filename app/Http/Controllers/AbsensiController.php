@@ -158,10 +158,16 @@ class AbsensiController extends Controller
             'status.required' => 'Status sesi wajib dipilih.',
         ]);
 
+        $opening = ! $sesi->isOpen() && $validated['status'] === 'terbuka';
+
         $sesi->update([
             'nama_sesi' => $validated['nama_sesi'],
             'status' => $validated['status'],
         ]);
+
+        if ($opening) {
+            $sesi->generateQrCode();
+        }
 
         return redirect()
             ->route('bimtek.absensi.show', [$bimtek->id, $sesi->id])
@@ -177,6 +183,10 @@ class AbsensiController extends Controller
 
         if ($sesi->bimtek_id !== $bimtek->id) {
             abort(404);
+        }
+
+        if ($sesi->absensiPesertas()->exists()) {
+            return back()->with('error', 'Sesi absensi tidak dapat dihapus karena sudah memiliki kehadiran.');
         }
 
         $sesi->delete();
@@ -280,7 +290,7 @@ class AbsensiController extends Controller
 
         $validated = $request->validate(['qr_code' => 'required|string']);
 
-        if (!$bimtek->isRunning()) {
+        if (! $bimtek->isBatch2RunningOnly()) {
             return redirect()->back()->with('error', 'Absensi hanya dapat dilakukan saat bimtek sedang berlangsung.');
         }
 
@@ -331,7 +341,7 @@ class AbsensiController extends Controller
             return redirect()->back()->with('error', 'Presensi online hanya tersedia untuk bimtek mode online atau hybrid.');
         }
 
-        if (! $bimtek->isRunning()) {
+        if (! $bimtek->isBatch2RunningOnly()) {
             return redirect()->back()->with('error', 'Absensi hanya dapat dilakukan saat bimtek sedang berlangsung.');
         }
 
@@ -381,6 +391,10 @@ class AbsensiController extends Controller
 
         if ($sesi->bimtek_id !== $bimtek->id) {
             abort(404);
+        }
+
+        if (! $bimtek->isBatch2RunningOnly()) {
+            return back()->with('error', 'Kehadiran manual hanya dapat ditambahkan saat bimtek sedang berlangsung.');
         }
 
         $validated = $request->validate(['user_id' => 'required|exists:users,id']);
@@ -533,7 +547,7 @@ class AbsensiController extends Controller
 
     private function canModify(Bimtek $bimtek): bool
     {
-        return ! $bimtek->isLocked() && $this->canManage($bimtek);
+        return $bimtek->isBatch2Manageable() && $this->canManage($bimtek);
     }
 
     private function isPeserta(Bimtek $bimtek): bool
@@ -563,7 +577,7 @@ class AbsensiController extends Controller
     {
         $this->ensureAttendanceAvailable($bimtek);
 
-        if ($bimtek->isLocked()) {
+        if (! $bimtek->isBatch2Manageable()) {
             abort(403, 'Sesi absensi tidak dapat diubah karena Bimtek telah dikunci.');
         }
 

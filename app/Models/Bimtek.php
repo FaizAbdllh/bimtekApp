@@ -43,6 +43,17 @@ class Bimtek extends Model
         'berlangsung',
     ];
 
+    public const BATCH2_MANAGEABLE_STATUSES = [
+        'persiapan',
+        'registrasi',
+        'persiapan_selesai',
+        'berlangsung',
+    ];
+
+    public const BATCH2_RUNNING_ONLY_STATUSES = [
+        'berlangsung',
+    ];
+
     protected $table = 'bimteks';
 
     protected $fillable = [
@@ -121,6 +132,16 @@ class Bimtek extends Model
     public function isUpdatableByRt(): bool
     {
         return in_array($this->status, self::RT_UPDATABLE_STATUSES, true);
+    }
+
+    public function isBatch2Manageable(): bool
+    {
+        return in_array($this->status, self::BATCH2_MANAGEABLE_STATUSES, true);
+    }
+
+    public function isBatch2RunningOnly(): bool
+    {
+        return in_array($this->status, self::BATCH2_RUNNING_ONLY_STATUSES, true);
     }
 
     public function getInviteLinkAttribute(): ?string

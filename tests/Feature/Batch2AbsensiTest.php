@@ -10,7 +10,6 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Testing\TestResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -243,7 +242,7 @@ class Batch2AbsensiTest extends TestCase
         if ($actor === null) {
             $response->assertRedirect(route('login'));
         } else {
-            $this->assertRejected($response, "{$actorKey} tidak boleh {$operation}");
+            Batch2TestFactory::assertRejected($this, $response, "{$actorKey} tidak boleh {$operation}");
         }
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
@@ -306,7 +305,7 @@ class Batch2AbsensiTest extends TestCase
         if ($allowedMutation) {
             $this->assertLessThan(500, $response->getStatusCode());
         } else {
-            $this->assertRejected($response, "{$operation} harus ditolak pada {$status}");
+            Batch2TestFactory::assertRejected($this, $response, "{$operation} harus ditolak pada {$status}");
             $this->assertSame($before, Batch2TestFactory::snapshot());
         }
     }
@@ -351,7 +350,7 @@ class Batch2AbsensiTest extends TestCase
         if ($actor === null) {
             $response->assertRedirect(route('login'));
         } else {
-            $this->assertRejected($response, "{$actorKey} tidak boleh scan QR");
+            Batch2TestFactory::assertRejected($this, $response, "{$actorKey} tidak boleh scan QR");
         }
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
@@ -439,7 +438,7 @@ class Batch2AbsensiTest extends TestCase
 
         $response = $this->perform('scan-qr', $scenario['bimtek'], $session, $actor, $scenario['participant'], $qr);
 
-        $this->assertRejected($response, "scan harus ditolak untuk {$case}");
+        Batch2TestFactory::assertRejected($this, $response, "scan harus ditolak untuk {$case}");
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
 
@@ -478,7 +477,7 @@ class Batch2AbsensiTest extends TestCase
             return;
         }
 
-        $this->assertRejected($response, "scan harus ditolak pada {$status}");
+        Batch2TestFactory::assertRejected($this, $response, "scan harus ditolak pada {$status}");
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
 
@@ -516,7 +515,7 @@ class Batch2AbsensiTest extends TestCase
             route('bimtek.absensi.scan-qr', [$scenario['bimtek'], $session]),
             ['qr_code' => $before]
         );
-        $this->assertRejected($oldQr, 'QR lama harus ditolak setelah rotasi');
+        Batch2TestFactory::assertRejected($this, $oldQr, 'QR lama harus ditolak setelah rotasi');
         $this->assertDatabaseMissing('absensi_pesertas', [
             'sesi_absensi_id' => $session->id,
             'user_id' => $scenario['participant']->id,
@@ -546,7 +545,7 @@ class Batch2AbsensiTest extends TestCase
             route('bimtek.absensi.scan-qr', [$scenario['bimtek'], $session]),
             ['qr_code' => 'QR-BENAR']
         );
-        $this->assertRejected($response, 'scan QR mode online harus ditolak');
+        Batch2TestFactory::assertRejected($this, $response, 'scan QR mode online harus ditolak');
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
 
@@ -583,7 +582,7 @@ class Batch2AbsensiTest extends TestCase
             $response->assertSessionHasErrors('bukti_hadir_online');
             $this->assertSame($before, Batch2TestFactory::snapshot());
         } else {
-            $this->assertRejected($response, "hadir-online harus ditolak pada {$case}");
+            Batch2TestFactory::assertRejected($this, $response, "hadir-online harus ditolak pada {$case}");
             $this->assertSame($before, Batch2TestFactory::snapshot());
         }
     }
@@ -619,7 +618,7 @@ class Batch2AbsensiTest extends TestCase
             return;
         }
 
-        $this->assertRejected($response, "hadir-online harus ditolak pada {$status}/{$mode}");
+        Batch2TestFactory::assertRejected($this, $response, "hadir-online harus ditolak pada {$status}/{$mode}");
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
 
@@ -665,7 +664,7 @@ class Batch2AbsensiTest extends TestCase
         if ($actor === null) {
             $response->assertRedirect(route('login'));
         } else {
-            $this->assertRejected($response, "{$actorKey} tidak boleh hadir-online");
+            Batch2TestFactory::assertRejected($this, $response, "{$actorKey} tidak boleh hadir-online");
         }
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
@@ -771,7 +770,7 @@ class Batch2AbsensiTest extends TestCase
             ['user_id' => $target->id]
         );
 
-        $this->assertRejected($response, "manual attendance harus ditolak untuk {$case}");
+        Batch2TestFactory::assertRejected($this, $response, "manual attendance harus ditolak untuk {$case}");
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
 
@@ -795,7 +794,7 @@ class Batch2AbsensiTest extends TestCase
 
         $destroy = $this->actingAs($scenario['pic'])
             ->delete(route('bimtek.absensi.destroy', [$scenario['bimtek'], $session]));
-        $this->assertRejected($destroy, 'destroy sesi dengan attendance harus ditolak');
+        Batch2TestFactory::assertRejected($this, $destroy, 'destroy sesi dengan attendance harus ditolak');
         $this->assertSame($before, Batch2TestFactory::snapshot());
 
         $this->actingAs($scenario['pic'])
@@ -883,7 +882,7 @@ class Batch2AbsensiTest extends TestCase
         } elseif (in_array($actorKey, ['participant_other', 'kepala', 'ppk', 'admin_it'], true)) {
             $response->assertForbidden();
         } else {
-            $this->assertRejected($response, "{$actorKey} tidak boleh membaca bukti");
+            Batch2TestFactory::assertRejected($this, $response, "{$actorKey} tidak boleh membaca bukti");
         }
     }
 
@@ -941,7 +940,7 @@ class Batch2AbsensiTest extends TestCase
             'QR-BENAR'
         );
 
-        $this->assertRejected($response, "{$operation} lintas Bimtek harus ditolak");
+        Batch2TestFactory::assertRejected($this, $response, "{$operation} lintas Bimtek harus ditolak");
         $this->assertLessThan(500, $response->getStatusCode());
         $this->assertSame($before, Batch2TestFactory::snapshot());
     }
@@ -1106,14 +1105,4 @@ class Batch2AbsensiTest extends TestCase
         };
     }
 
-    private function assertRejected(TestResponse $response, string $message): void
-    {
-        $this->assertLessThan(500, $response->getStatusCode(), $message);
-        if ($response->getStatusCode() >= 400) {
-            return;
-        }
-
-        $response->assertRedirect();
-        $response->assertSessionHas('error');
-    }
 }

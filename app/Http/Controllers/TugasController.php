@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class TugasController extends Controller
@@ -169,6 +170,17 @@ class TugasController extends Controller
             'file_instruksi.max' => 'Ukuran file maksimal 20MB.',
         ]);
 
+        $newDeadline = \Carbon\Carbon::parse($validated['deadline'])->startOfMinute();
+        $oldDeadline = $tugas->deadline->copy()->startOfMinute();
+
+        if (! $newDeadline->equalTo($oldDeadline) && ! $newDeadline->isFuture()) {
+            throw ValidationException::withMessages([
+                'deadline' => 'Deadline baru harus berada di masa depan.',
+            ]);
+        }
+
+        $validated['deadline'] = $newDeadline;
+
         // Update file if new file uploaded
         if ($request->hasFile('file_instruksi')) {
             // Delete old file
@@ -194,6 +206,10 @@ class TugasController extends Controller
         $this->ensureHasTugas($bimtek);
         $this->authorizeManage($bimtek);
         $this->ensureTugasOwnership($bimtek, $tugas);
+
+        if ($tugas->pengumpulanTugas()->exists()) {
+            return back()->with('error', 'Tugas tidak dapat dihapus karena sudah memiliki pengumpulan.');
+        }
 
         // Delete file instruksi
         if ($tugas->file_instruksi_path) {
@@ -272,7 +288,7 @@ class TugasController extends Controller
             abort(403, 'Hanya peserta yang dapat mengumpulkan tugas.');
         }
 
-        if ($bimtek->isLocked()) {
+        if (! $bimtek->isBatch2RunningOnly()) {
             return back()->with('error', 'Pengumpulan tugas hanya dapat dilakukan saat bimtek sedang berlangsung.');
         }
 
@@ -466,7 +482,7 @@ class TugasController extends Controller
     {
         $user = Auth::user();
 
-        if ($bimtek->isLocked()) {
+        if (! $bimtek->isBatch2Manageable()) {
             abort(403, 'Tugas tidak dapat diubah karena Bimtek telah dikunci.');
         }
 
@@ -497,7 +513,7 @@ class TugasController extends Controller
      */
     protected function canModify(Bimtek $bimtek): bool
     {
-        return ! $bimtek->isLocked() && $this->canManage($bimtek);
+        return $bimtek->isBatch2Manageable() && $this->canManage($bimtek);
     }
 
     /**

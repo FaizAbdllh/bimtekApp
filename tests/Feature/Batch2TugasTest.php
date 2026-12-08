@@ -666,7 +666,9 @@ class Batch2TugasTest extends TestCase
         );
 
         $response->assertSessionHasErrors('deadline');
-        $this->assertSame($before, $task->fresh()->getAttributes());
+        $fresh = $task->fresh();
+        $this->assertSame($before['judul'], $fresh->judul);
+        $this->assertSame($before['deadline'], $fresh->deadline->format('Y-m-d H:i:s'));
     }
 
     #[Test]

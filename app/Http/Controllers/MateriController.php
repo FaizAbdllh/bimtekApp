@@ -244,7 +244,7 @@ class MateriController extends Controller
     {
         $user = Auth::user();
 
-        if ($bimtek->isLocked()) {
+        if (! $bimtek->isBatch2Manageable()) {
             abort(403, 'Materi tidak dapat diubah karena Bimtek telah dikunci.');
         }
 
@@ -267,7 +267,7 @@ class MateriController extends Controller
         $isPic = $bimtek->pic_user_id === $user->id;
         $isPanitia = $bimtek->panitia()->where('users.id', $user->id)->exists();
 
-        return ! $bimtek->isLocked() && ($isPic || $isPanitia);
+        return $bimtek->isBatch2Manageable() && ($isPic || $isPanitia);
     }
 
     /**
@@ -290,6 +290,10 @@ class MateriController extends Controller
 
     protected function ensureMaterialsEnabled(Bimtek $bimtek): void
     {
+        if ($bimtek->status === 'dibatalkan') {
+            abort(403, 'Fitur materi tidak tersedia karena bimtek telah dibatalkan.');
+        }
+
         if (! $bimtek->has_materi) {
             abort(403, 'Modul materi tidak digunakan pada kegiatan ini.');
         }

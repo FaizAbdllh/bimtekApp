@@ -13,9 +13,27 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
 
 class Batch2TestFactory
 {
+    public static function assertRejected(TestCase $test, TestResponse $response, string $message): void
+    {
+        $test->assertLessThan(500, $response->getStatusCode(), $message);
+
+        if ($response->getStatusCode() >= 400) {
+            return;
+        }
+
+        $response->assertRedirect();
+        $session = session();
+        $test->assertTrue(
+            $session->has('error') || $session->has('info'),
+            $message.' Redirect harus membawa pesan error/info.'
+        );
+    }
+
     public static function tugasScenario(string $status = 'berlangsung', bool $requiresVerification = true): array
     {
         $roles = [
