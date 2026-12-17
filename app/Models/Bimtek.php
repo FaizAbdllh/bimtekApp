@@ -330,6 +330,7 @@ class Bimtek extends Model
     public function canOpenRegistration(): array
     {
         $errors = [];
+        $requirements = [];
 
         // 1. Status saat ini benar-benar `persiapan`
         if ($this->status !== 'persiapan') {
@@ -337,80 +338,115 @@ class Bimtek extends Model
         }
 
         // 2. PIC sudah ditetapkan dan masih aktif
-        if (empty($this->pic_user_id) || ! $this->pic || ! $this->pic->is_active) {
-            $errors[] = 'PIC kegiatan belum ditetapkan, atau akun PIC yang bersangkutan saat ini tidak aktif.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'PIC kegiatan telah ditetapkan dan masih aktif',
+            ! empty($this->pic_user_id) && $this->pic && $this->pic->is_active,
+            'PIC kegiatan belum ditetapkan, atau akun PIC yang bersangkutan saat ini tidak aktif.'
+        );
 
         // 3. PIC sudah menambahkan minimal satu panitia
-        if (! $this->panitia()->exists()) {
-            $errors[] = 'Minimal satu orang panitia harus ditambahkan ke dalam kegiatan ini.';
-        }
+        $hasPanitia = $this->panitia()->exists();
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Minimal satu panitia telah ditetapkan',
+            $hasPanitia,
+            'Minimal satu orang panitia harus ditambahkan ke dalam kegiatan ini.'
+        );
 
         // 4. Validasi Mode Pelaksanaan
         $validModes = ['offline', 'online', 'hybrid'];
-        if (empty($this->mode_pelaksanaan) || ! in_array($this->mode_pelaksanaan, $validModes)) {
-            $errors[] = 'Mode pelaksanaan tidak valid atau belum diisi. Nilai yang diizinkan: '.implode(', ', $validModes).'.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Mode pelaksanaan telah ditentukan',
+            ! empty($this->mode_pelaksanaan) && in_array($this->mode_pelaksanaan, $validModes),
+            'Mode pelaksanaan tidak valid atau belum diisi. Nilai yang diizinkan: '.implode(', ', $validModes).'.'
+        );
 
         // 5. Validasi Jenis Kegiatan
         $validJenis = ['internal', 'eksternal'];
-        if (empty($this->jenis_kegiatan) || ! in_array($this->jenis_kegiatan, $validJenis)) {
-            $errors[] = 'Jenis kegiatan tidak valid atau belum dipilih. Nilai yang diizinkan: '.implode(', ', $validJenis).'.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Jenis kegiatan telah dipilih',
+            ! empty($this->jenis_kegiatan) && in_array($this->jenis_kegiatan, $validJenis),
+            'Jenis kegiatan tidak valid atau belum dipilih. Nilai yang diizinkan: '.implode(', ', $validJenis).'.'
+        );
 
         // 6, 7, 8, 9. Validasi Kelengkapan Data Teks Dasar lainnya
-        if (empty($this->judul_rencana)) {
-            $errors[] = 'Judul rencana kegiatan belum diisi.';
-        }
-        if (empty($this->deskripsi_rencana)) {
-            $errors[] = 'Deskripsi kegiatan belum diisi.';
-        }
-        if (empty($this->tempat_kegiatan_rencana)) {
-            $errors[] = 'Tempat/lokasi rencana belum ditetapkan.';
-        }
-        if (empty($this->sumber_pembiayaan)) {
-            $errors[] = 'Sumber pembiayaan belum ditentukan.';
-        }
+        $this->addTransitionRequirement($requirements, $errors, 'Judul rencana kegiatan telah diisi', ! empty($this->judul_rencana), 'Judul rencana kegiatan belum diisi.');
+        $this->addTransitionRequirement($requirements, $errors, 'Deskripsi kegiatan telah diisi', ! empty($this->deskripsi_rencana), 'Deskripsi kegiatan belum diisi.');
+        $this->addTransitionRequirement($requirements, $errors, 'Tempat/lokasi rencana telah ditetapkan', ! empty($this->tempat_kegiatan_rencana), 'Tempat/lokasi rencana belum ditetapkan.');
+        $this->addTransitionRequirement($requirements, $errors, 'Sumber pembiayaan telah ditentukan', ! empty($this->sumber_pembiayaan), 'Sumber pembiayaan belum ditentukan.');
 
         // 10. Kuota peserta terisi dan lebih dari nol
-        if (empty($this->jumlah_peserta) || $this->jumlah_peserta <= 0) {
-            $errors[] = 'Kuota peserta wajib diisi dengan angka lebih dari nol.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Kuota peserta telah ditentukan',
+            ! empty($this->jumlah_peserta) && $this->jumlah_peserta > 0,
+            'Kuota peserta wajib diisi dengan angka lebih dari nol.'
+        );
 
         // 11. Tanggal mulai dan selesai terisi serta logis
-        if (empty($this->tanggal_mulai_rencana) || empty($this->tanggal_selesai_rencana)) {
-            $errors[] = 'Tanggal mulai dan selesai rencana pelaksanaan belum lengkap.';
-        } elseif ($this->tanggal_selesai_rencana->isBefore($this->tanggal_mulai_rencana)) {
-            $errors[] = 'Logika jadwal keliru: Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
-        }
+        $jadwalLengkap = ! empty($this->tanggal_mulai_rencana) && ! empty($this->tanggal_selesai_rencana);
+        $jadwalLogis = $jadwalLengkap && ! $this->tanggal_selesai_rencana->isBefore($this->tanggal_mulai_rencana);
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Tanggal mulai dan selesai rencana telah lengkap dan sesuai',
+            $jadwalLogis,
+            $jadwalLengkap
+                ? 'Logika jadwal keliru: Tanggal selesai tidak boleh lebih awal dari tanggal mulai.'
+                : 'Tanggal mulai dan selesai rencana pelaksanaan belum lengkap.'
+        );
 
         // 12. Jika verifikasi aktif, syarat dokumen wajib ada
-        if ($this->butuh_verifikasi_dokumen && ! $this->syaratDokumens()->exists()) {
-            $errors[] = 'Fitur verifikasi dokumen diaktifkan, namun belum ada jenis dokumen persyaratan yang ditambahkan.';
+        if ($this->butuh_verifikasi_dokumen) {
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Jenis dokumen persyaratan peserta telah ditambahkan',
+                $this->syaratDokumens()->exists(),
+                'Fitur verifikasi dokumen diaktifkan, namun belum ada jenis dokumen persyaratan yang ditambahkan.'
+            );
         }
 
         // 13. URL virtual meeting
-        if (in_array($this->mode_pelaksanaan, ['online', 'hybrid']) && empty($this->virtual_meeting_url)) {
-            $errors[] = 'Pelaksanaan berstatus Online/Hybrid mewajibkan ketersediaan tautan (URL) virtual meeting.';
-        }
-        if (
-            in_array($this->mode_pelaksanaan, ['online', 'hybrid'])
-            && ! empty($this->virtual_meeting_url)
-            && ! filter_var($this->virtual_meeting_url, FILTER_VALIDATE_URL)
-        ) {
-            $errors[] = 'Tautan virtual meeting tidak memiliki format URL yang valid.';
+        if (in_array($this->mode_pelaksanaan, ['online', 'hybrid'])) {
+            $urlTersedia = ! empty($this->virtual_meeting_url);
+            $urlValid = $urlTersedia && filter_var($this->virtual_meeting_url, FILTER_VALIDATE_URL);
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Tautan virtual meeting telah diisi dengan URL valid',
+                $urlValid,
+                $urlTersedia
+                    ? 'Tautan virtual meeting tidak memiliki format URL yang valid.'
+                    : 'Pelaksanaan berstatus Online/Hybrid mewajibkan ketersediaan tautan (URL) virtual meeting.'
+            );
         }
 
         // 14. Surat Undangan sudah diunggah
-        if (empty($this->file_surat_undangan_path)) {
-            $errors[] = 'Dokumen surat undangan resmi belum diunggah.';
-        } elseif (! Storage::disk(config('filesystems.upload_disk'))->exists($this->file_surat_undangan_path)) {
-            $errors[] = 'File fisik surat undangan tidak ditemukan di server (kemungkinan terhapus/korup). Harap unggah ulang dokumen.';
-        }
+        $suratTersedia = ! empty($this->file_surat_undangan_path);
+        $suratAdaDiStorage = $suratTersedia && Storage::disk(config('filesystems.upload_disk'))->exists($this->file_surat_undangan_path);
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Surat undangan resmi telah diunggah',
+            $suratAdaDiStorage,
+            $suratTersedia
+                ? 'File fisik surat undangan tidak ditemukan di server (kemungkinan terhapus/korup). Harap unggah ulang dokumen.'
+                : 'Dokumen surat undangan resmi belum diunggah.'
+        );
 
         return [
             'allowed' => empty($errors),
             'errors' => $errors,
+            'requirements' => $requirements,
         ];
     }
 
@@ -420,6 +456,7 @@ class Bimtek extends Model
     public function canCompletePreparation(): array
     {
         $errors = [];
+        $requirements = [];
 
         // 1. Status saat ini wajib `registrasi`
         if ($this->status !== 'registrasi') {
@@ -427,66 +464,121 @@ class Bimtek extends Model
         }
 
         // 2. Minimal satu panitia masih terdaftar
-        if (! $this->panitia()->exists()) {
-            $errors[] = 'Minimal satu orang panitia harus tetap terdaftar dalam kegiatan ini.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Minimal satu panitia tetap terdaftar',
+            $this->panitia()->exists(),
+            'Minimal satu orang panitia harus tetap terdaftar dalam kegiatan ini.'
+        );
 
         // 3 & 4. Validasi Data Peserta & Verifikasi Dokumen
         // Vocabulary status: invited | pending | verified | rejected
         $jumlahPeserta = $this->peserta()->count();
-        if ($jumlahPeserta === 0) {
-            $errors[] = 'Belum ada peserta yang mendaftar. Kelas tidak dapat dilanjutkan ke tahap persiapan selesai tanpa peserta.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Peserta telah terdaftar',
+            $jumlahPeserta > 0,
+            'Belum ada peserta yang mendaftar. Kelas tidak dapat dilanjutkan ke tahap persiapan selesai tanpa peserta.'
+        );
 
         if ($this->butuh_verifikasi_dokumen) {
             // Belum mengunggah dokumen
             $belumUnggah = $this->peserta()->wherePivot('status_verifikasi', 'invited')->count();
-            if ($belumUnggah > 0) {
-                $errors[] = "Terdapat {$belumUnggah} peserta yang belum mengunggah dokumen persyaratan. Hapus peserta tersebut atau tunggu hingga mereka mengunggah dokumen.";
-            }
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Seluruh peserta telah mengunggah dokumen persyaratan',
+                $belumUnggah === 0,
+                "Terdapat {$belumUnggah} peserta yang belum mengunggah dokumen persyaratan. Hapus peserta tersebut atau tunggu hingga mereka mengunggah dokumen."
+            );
 
             // Sudah mengunggah, menunggu pemeriksaan panitia
             $menungguPeriksa = $this->peserta()->wherePivot('status_verifikasi', 'pending')->count();
-            if ($menungguPeriksa > 0) {
-                $errors[] = "Masih terdapat {$menungguPeriksa} peserta dengan dokumen yang belum diperiksa panitia. Loloskan atau tolak terlebih dahulu.";
-            }
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Seluruh dokumen peserta telah diperiksa panitia',
+                $menungguPeriksa === 0,
+                "Masih terdapat {$menungguPeriksa} peserta dengan dokumen yang belum diperiksa panitia. Loloskan atau tolak terlebih dahulu."
+            );
 
             // Minimal satu peserta lolos
             $pesertaLolos = $this->peserta()->wherePivot('status_verifikasi', 'verified')->count();
-            if ($pesertaLolos === 0 && $jumlahPeserta > 0) {
-                $errors[] = 'Tidak ada satupun peserta yang lolos verifikasi dokumen.';
+            if ($jumlahPeserta > 0) {
+                $this->addTransitionRequirement(
+                    $requirements,
+                    $errors,
+                    'Minimal satu peserta lolos verifikasi dokumen',
+                    $pesertaLolos > 0,
+                    'Tidak ada satupun peserta yang lolos verifikasi dokumen.'
+                );
             }
         }
 
         // 5. Jika fitur tugas aktif, tugas wajib sudah disiapkan
-        if ($this->has_tugas && ! $this->tugas()->exists()) {
-            $errors[] = 'Fitur tugas kelas diaktifkan, namun draf lembar tugas belum dibuat ke dalam sistem.';
+        if ($this->has_tugas) {
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Draf lembar tugas telah dibuat',
+                $this->tugas()->exists(),
+                'Fitur tugas kelas diaktifkan, namun draf lembar tugas belum dibuat ke dalam sistem.'
+            );
         }
 
         // 6. Pemateri dan Materi sudah tersedia
-        if (! $this->pemateris()->exists()) {
-            $errors[] = 'Daftar narasumber/pemateri belum ditambahkan.';
-        }
-        if ($this->has_materi && ! $this->materis()->exists()) {
-            $errors[] = 'Modul materi kegiatan belum diunggah.';
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Narasumber/pemateri telah ditambahkan',
+            $this->pemateris()->exists(),
+            'Daftar narasumber/pemateri belum ditambahkan.'
+        );
+        if ($this->has_materi) {
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Modul materi kegiatan telah diunggah',
+                $this->materis()->exists(),
+                'Modul materi kegiatan belum diunggah.'
+            );
         }
 
         // 7 & 10. Jadwal dan Data Aktual Lengkap
-        if (empty($this->tanggal_mulai_aktual) || empty($this->tanggal_selesai_aktual)) {
-            $errors[] = 'Jadwal aktual pelaksanaan (tanggal mulai & selesai) wajib ditetapkan secara final sebelum pendaftaran ditutup.';
-        }
-        if (empty($this->lokasi_aktual) && in_array($this->mode_pelaksanaan, ['offline', 'hybrid'])) {
-            $errors[] = 'Lokasi aktual pelaksanaan belum ditetapkan untuk kegiatan tatap muka.';
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Jadwal aktual pelaksanaan telah ditetapkan',
+            ! empty($this->tanggal_mulai_aktual) && ! empty($this->tanggal_selesai_aktual),
+            'Jadwal aktual pelaksanaan (tanggal mulai & selesai) wajib ditetapkan secara final sebelum pendaftaran ditutup.'
+        );
+        if (in_array($this->mode_pelaksanaan, ['offline', 'hybrid'])) {
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Lokasi aktual kegiatan tatap muka telah ditetapkan',
+                ! empty($this->lokasi_aktual),
+                'Lokasi aktual pelaksanaan belum ditetapkan untuk kegiatan tatap muka.'
+            );
         }
 
         // 8 & 9. Fasilitas/Logistik dan Persetujuan RT
-        if ($this->fasilitasLogistiks()->exists() && $this->status_rt !== 'telah_dipenuhi') {
-            $errors[] = 'Terdapat permohonan fasilitas/logistik yang diajukan, namun belum disetujui atau dipenuhi oleh Koordinator RT.';
+        if ($this->fasilitasLogistiks()->exists()) {
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Permohonan fasilitas/logistik telah dipenuhi Koordinator RT',
+                $this->status_rt === 'telah_dipenuhi',
+                'Terdapat permohonan fasilitas/logistik yang diajukan, namun belum disetujui atau dipenuhi oleh Koordinator RT.'
+            );
         }
 
         return [
             'allowed' => empty($errors),
             'errors' => $errors,
+            'requirements' => $requirements,
         ];
     }
 
@@ -496,6 +588,7 @@ class Bimtek extends Model
     public function canStartEvent(): array
     {
         $errors = [];
+        $requirements = [];
 
         // 1 & 9. Status saat ini wajib `persiapan_selesai`
         if ($this->status !== 'persiapan_selesai') {
@@ -503,37 +596,66 @@ class Bimtek extends Model
         }
 
         // 2, 3, & 4. Validasi Tanggal Aktual
-        if (empty($this->tanggal_mulai_aktual) || empty($this->tanggal_selesai_aktual)) {
-            $errors[] = 'Tanggal mulai dan selesai aktual belum ditetapkan.';
-        } elseif (\Carbon\Carbon::parse($this->tanggal_mulai_aktual)->isAfter(\Carbon\Carbon::parse($this->tanggal_selesai_aktual))) {
-            $errors[] = 'Tanggal mulai tidak boleh lebih besar dari tanggal selesai.';
-        } elseif (\Carbon\Carbon::parse($this->tanggal_mulai_aktual)->isFuture()) {
-            $errors[] = 'Tanggal mulai aktual belum tiba.';
-        }
+        $tanggalLengkap = ! empty($this->tanggal_mulai_aktual) && ! empty($this->tanggal_selesai_aktual);
+        $urutanTanggalValid = $tanggalLengkap
+            && ! \Carbon\Carbon::parse($this->tanggal_mulai_aktual)->isAfter(\Carbon\Carbon::parse($this->tanggal_selesai_aktual));
+        $tanggalMulaiTiba = $urutanTanggalValid
+            && ! \Carbon\Carbon::parse($this->tanggal_mulai_aktual)->isFuture();
+        $pesanTanggal = ! $tanggalLengkap
+            ? 'Tanggal mulai dan selesai aktual belum ditetapkan.'
+            : (! $urutanTanggalValid
+                ? 'Tanggal mulai tidak boleh lebih besar dari tanggal selesai.'
+                : 'Tanggal mulai aktual belum tiba.');
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Jadwal aktual valid dan tanggal mulai telah tiba',
+            $tanggalMulaiTiba,
+            $pesanTanggal
+        );
 
         // 5. Modul Presensi (Disesuaikan dengan enum 'terbuka' pada tabel sesi_absensis)
-        if (! $this->sesiAbsensis()->where('status', 'terbuka')->exists()) {
-            $errors[] = 'Minimal harus ada satu sesi absensi dengan status terbuka sebelum kegiatan dimulai.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Minimal satu sesi absensi telah dibuka',
+            $this->sesiAbsensis()->where('status', 'terbuka')->exists(),
+            'Minimal harus ada satu sesi absensi dengan status terbuka sebelum kegiatan dimulai.'
+        );
 
         // 6. Pemateri sudah tersedia
-        if (! $this->pemateris()->exists()) {
-            $errors[] = 'Daftar narasumber/pemateri final belum tersedia.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Daftar narasumber/pemateri final tersedia',
+            $this->pemateris()->exists(),
+            'Daftar narasumber/pemateri final belum tersedia.'
+        );
 
         // 7. Panitia tetap tersedia
-        if (! $this->panitia()->exists()) {
-            $errors[] = 'Tidak ada panitia yang terdaftar untuk mengawal kegiatan ini.';
-        }
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Panitia pelaksana masih terdaftar',
+            $this->panitia()->exists(),
+            'Tidak ada panitia yang terdaftar untuk mengawal kegiatan ini.'
+        );
 
         // 8. Link meeting tersedia untuk online/hybrid
-        if (in_array($this->mode_pelaksanaan, ['online', 'hybrid']) && empty($this->virtual_meeting_url)) {
-            $errors[] = 'Tautan (URL) virtual meeting wajib diisi untuk pelaksanaan berstatus Online atau Hybrid.';
+        if (in_array($this->mode_pelaksanaan, ['online', 'hybrid'])) {
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Tautan virtual meeting tersedia',
+                ! empty($this->virtual_meeting_url),
+                'Tautan (URL) virtual meeting wajib diisi untuk pelaksanaan berstatus Online atau Hybrid.'
+            );
         }
 
         return [
             'allowed' => empty($errors),
             'errors' => $errors,
+            'requirements' => $requirements,
         ];
     }
 
@@ -543,6 +665,7 @@ class Bimtek extends Model
     public function canFinishEvent(): array
     {
         $errors = [];
+        $requirements = [];
 
         // 1. Status saat ini wajib `berlangsung`
         if ($this->status !== 'berlangsung') {
@@ -550,23 +673,39 @@ class Bimtek extends Model
         }
 
         // 2 & 3. Tanggal selesai aktual sudah terisi dan sudah berlalu
-        if (empty($this->tanggal_selesai_aktual)) {
-            $errors[] = 'Tanggal selesai aktual belum ditetapkan.';
-        } elseif (\Carbon\Carbon::parse($this->tanggal_selesai_aktual)->isFuture()) {
-            $errors[] = 'Kegiatan belum bisa diakhiri karena tanggal selesai aktual belum terlewati.';
-        }
+        $tanggalSelesaiAda = ! empty($this->tanggal_selesai_aktual);
+        $tanggalSelesaiTercapai = $tanggalSelesaiAda
+            && ! \Carbon\Carbon::parse($this->tanggal_selesai_aktual)->isFuture();
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Tanggal selesai aktual telah tercapai',
+            $tanggalSelesaiTercapai,
+            $tanggalSelesaiAda
+                ? 'Kegiatan belum bisa diakhiri karena tanggal selesai aktual belum terlewati.'
+                : 'Tanggal selesai aktual belum ditetapkan.'
+        );
 
         // 4. Seluruh sesi absensi sudah ditutup
-        if ($this->sesiAbsensis()->where('status', 'terbuka')->exists()) {
-            $errors[] = 'Masih ada sesi absensi yang berstatus terbuka. Harap tutup semua sesi absensi terlebih dahulu.';
-        }
+        $sesiMasihTerbuka = $this->sesiAbsensis()->where('status', 'terbuka')->exists();
+        $this->addTransitionRequirement(
+            $requirements,
+            $errors,
+            'Seluruh sesi absensi telah ditutup',
+            ! $sesiMasihTerbuka,
+            'Masih ada sesi absensi yang berstatus terbuka. Harap tutup semua sesi absensi terlebih dahulu.'
+        );
 
         // 6. Tugas peserta sudah dinilai
         // Menggunakan relasi langsung ke tabel pengumpulan_tugas berdasarkan bimtek_id
         if ($this->has_tugas) {
-            if ($this->pengumpulanTugas()->whereNull('nilai')->exists()) {
-                $errors[] = 'Fitur tugas aktif, namun masih terdapat hasil pengumpulan tugas peserta yang belum dinilai.';
-            }
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Seluruh pengumpulan tugas peserta telah dinilai',
+                ! $this->pengumpulanTugas()->whereNull('nilai')->exists(),
+                'Fitur tugas aktif, namun masih terdapat hasil pengumpulan tugas peserta yang belum dinilai.'
+            );
         }
 
         // 7. Persyaratan sertifikat sudah diproses (Validasi Menyeluruh)
@@ -580,17 +719,49 @@ class Bimtek extends Model
 
             if ($pesertaBelumDiproses->count() === $pesertaLayak->count()
                 && $pesertaBelumDiproses->isNotEmpty()) {
-                $errors[] = 'Fitur sertifikat diaktifkan, namun belum ada sertifikat yang diterbitkan. Harap proses generate kelulusan/sertifikat terlebih dahulu.';
+                $errorSertifikat = 'Fitur sertifikat diaktifkan, namun belum ada sertifikat yang diterbitkan. Harap proses generate kelulusan/sertifikat terlebih dahulu.';
             } elseif ($pesertaBelumDiproses->isNotEmpty()) {
                 $selisih = $pesertaBelumDiproses->count();
-                $errors[] = "Masih terdapat {$selisih} peserta terverifikasi yang belum diproses sertifikatnya.";
+                $errorSertifikat = "Masih terdapat {$selisih} peserta terverifikasi yang belum diproses sertifikatnya.";
+            } else {
+                $errorSertifikat = null;
             }
+            $this->addTransitionRequirement(
+                $requirements,
+                $errors,
+                'Sertifikat seluruh peserta yang layak telah diproses',
+                $errorSertifikat === null,
+                $errorSertifikat ?? 'Seluruh sertifikat peserta telah diproses.'
+            );
         }
 
         return [
             'allowed' => empty($errors),
             'errors' => $errors,
+            'requirements' => $requirements,
         ];
+    }
+
+    public function nextTransitionReadiness(): ?array
+    {
+        $readiness = match ($this->status) {
+            'persiapan' => $this->canOpenRegistration(),
+            'registrasi' => $this->canCompletePreparation(),
+            'persiapan_selesai' => $this->canStartEvent(),
+            'berlangsung' => $this->canFinishEvent(),
+            default => null,
+        };
+
+        if ($readiness === null) {
+            return null;
+        }
+
+        $readiness['fulfilled_count'] = collect($readiness['requirements'])
+            ->where('fulfilled', true)
+            ->count();
+        $readiness['total_count'] = count($readiness['requirements']);
+
+        return $readiness;
     }
 
     /**
@@ -710,5 +881,23 @@ class Bimtek extends Model
             'allowed' => empty($errors),
             'errors' => $errors,
         ];
+    }
+
+    private function addTransitionRequirement(
+        array &$requirements,
+        array &$errors,
+        string $label,
+        bool $fulfilled,
+        string $error
+    ): void {
+        $requirements[] = [
+            'label' => $label,
+            'fulfilled' => $fulfilled,
+            'error' => $fulfilled ? null : $error,
+        ];
+
+        if (! $fulfilled) {
+            $errors[] = $error;
+        }
     }
 }

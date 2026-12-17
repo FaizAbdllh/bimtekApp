@@ -257,13 +257,45 @@
                                     </div>
                                 @endif
 
+                                @if($transitionReadiness)
+                                    <div class="mb-5 rounded-lg border {{ $transitionReadiness['allowed'] ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50' }} p-4">
+                                        <div class="flex flex-wrap items-start justify-between gap-2">
+                                            <div>
+                                                <h4 class="text-sm font-semibold {{ $transitionReadiness['allowed'] ? 'text-green-900' : 'text-amber-900' }}">
+                                                    Kesiapan menuju tahap berikutnya
+                                                </h4>
+                                                <p class="mt-1 text-xs {{ $transitionReadiness['allowed'] ? 'text-green-800' : 'text-amber-800' }}">
+                                                    {{ $transitionReadiness['fulfilled_count'] }} dari {{ $transitionReadiness['total_count'] }} syarat telah terpenuhi.
+                                                </p>
+                                            </div>
+                                            <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $transitionReadiness['allowed'] ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800' }}">
+                                                {{ $transitionReadiness['allowed'] ? 'Siap dilanjutkan' : 'Belum siap' }}
+                                            </span>
+                                        </div>
+
+                                        <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+                                            @foreach($transitionReadiness['requirements'] as $requirement)
+                                                <li class="flex items-start gap-2 rounded-md border bg-white px-3 py-2 text-sm {{ $requirement['fulfilled'] ? 'border-green-200' : 'border-red-200' }}">
+                                                    <i class="fas {{ $requirement['fulfilled'] ? 'fa-check-circle text-green-600' : 'fa-times-circle text-red-600' }} mt-0.5"></i>
+                                                    <div>
+                                                        <p class="{{ $requirement['fulfilled'] ? 'text-gray-700' : 'font-medium text-red-800' }}">{{ $requirement['label'] }}</p>
+                                                        @unless($requirement['fulfilled'])
+                                                            <p class="mt-0.5 text-xs leading-relaxed text-red-700">{{ $requirement['error'] }}</p>
+                                                        @endunless
+                                                    </div>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endif
+
                                 <div class="flex flex-wrap items-center gap-3">
                                     @if($bimtek->status === 'persiapan')
                                         <form action="{{ route('bimtek.update-status', $bimtek->id) }}" method="POST">
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="status" value="registrasi">
-                                            <button type="submit" class="{{ $btnPrimary }}" onclick="return confirm('Apakah Anda yakin ingin membuka fase pendaftaran peserta?')">Buka Registrasi Peserta</button>
+                                            <button type="submit" class="{{ $transitionReadiness['allowed'] ? $btnPrimary : $btnSecondary }}" @disabled(!$transitionReadiness['allowed']) onclick="return confirm('Apakah Anda yakin ingin membuka fase pendaftaran peserta?')">Buka Registrasi Peserta</button>
                                         </form>
                                     @endif
 
@@ -272,7 +304,7 @@
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="status" value="persiapan_selesai">
-                                            <button type="submit" class="{{ $btnPrimary }}" onclick="return confirm('Kunci pendaftaran dan selesaikan tahapan persiapan?')">Selesaikan Persiapan</button>
+                                            <button type="submit" class="{{ $transitionReadiness['allowed'] ? $btnPrimary : $btnSecondary }}" @disabled(!$transitionReadiness['allowed']) onclick="return confirm('Kunci pendaftaran dan selesaikan tahapan persiapan?')">Selesaikan Persiapan</button>
                                         </form>
                                     @endif
 
@@ -281,7 +313,7 @@
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="status" value="berlangsung">
-                                            <button type="submit" class="{{ $btnPrimary }}" onclick="return confirm('Mulai pelaksanaan kegiatan Bimtek sekarang?')">Mulai Kick-Off Kegiatan</button>
+                                            <button type="submit" class="{{ $transitionReadiness['allowed'] ? $btnPrimary : $btnSecondary }}" @disabled(!$transitionReadiness['allowed']) onclick="return confirm('Mulai pelaksanaan kegiatan Bimtek sekarang?')">Mulai Kick-Off Kegiatan</button>
                                         </form>
                                     @endif
 
@@ -290,7 +322,7 @@
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="status" value="selesai">
-                                            <button type="submit" class="{{ $btnPrimary }}" onclick="return confirm('Selesaikan kelas? Seluruh rekap matriks nilai akan dikunci untuk penerbitan sertifikat.')">Tutup &amp; Selesaikan Kelas</button>
+                                            <button type="submit" class="{{ $transitionReadiness['allowed'] ? $btnPrimary : $btnSecondary }}" @disabled(!$transitionReadiness['allowed']) onclick="return confirm('Selesaikan kelas? Seluruh rekap matriks nilai akan dikunci untuk penerbitan sertifikat.')">Tutup &amp; Selesaikan Kelas</button>
                                         </form>
                                     @endif
 

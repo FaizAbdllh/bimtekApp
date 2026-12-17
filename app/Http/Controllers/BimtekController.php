@@ -139,8 +139,16 @@ class BimtekController extends Controller
         $canManage = ! $bimtek->isLocked()
             && ($bimtek->pic_user_id === $user->id || $bimtek->panitia()->where('user_id', $user->id)->exists());
         $isPic = $bimtek->pic_user_id === $user->id;
+        $transitionReadiness = $canManage ? $bimtek->nextTransitionReadiness() : null;
 
-        return view('bimtek.show', compact('bimtek', 'availableUsers', 'canManage', 'isPic', 'isPeserta'));
+        return view('bimtek.show', compact(
+            'bimtek',
+            'availableUsers',
+            'canManage',
+            'isPic',
+            'isPeserta',
+            'transitionReadiness'
+        ));
     }
 
     /**

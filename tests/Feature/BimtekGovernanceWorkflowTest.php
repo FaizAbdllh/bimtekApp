@@ -88,6 +88,40 @@ class BimtekGovernanceWorkflowTest extends TestCase
     }
 
     #[Test]
+    public function panitia_can_see_status_requirements_before_changing_status(): void
+    {
+        $response = $this->actingAs($this->panitia)
+            ->get(route('bimtek.show', $this->bimtek));
+
+        $response->assertOk()
+            ->assertSee('Kesiapan menuju tahap berikutnya')
+            ->assertSee('PIC kegiatan telah ditetapkan dan masih aktif')
+            ->assertSee('Deskripsi kegiatan telah diisi')
+            ->assertSee('Surat undangan resmi telah diunggah')
+            ->assertSee('Belum siap')
+            ->assertSee('disabled', false);
+    }
+
+    #[Test]
+    public function readiness_requirements_share_backend_validation_errors(): void
+    {
+        $readiness = $this->bimtek->nextTransitionReadiness();
+        $validation = $this->bimtek->canOpenRegistration();
+        $incompleteRequirements = collect($readiness['requirements'])
+            ->where('fulfilled', false)
+            ->pluck('error')
+            ->all();
+
+        $this->assertSame($validation['allowed'], $readiness['allowed']);
+        $this->assertSame($validation['errors'], $readiness['errors']);
+        $this->assertSame($validation['errors'], $incompleteRequirements);
+        $this->assertSame(
+            count($incompleteRequirements),
+            $readiness['total_count'] - $readiness['fulfilled_count']
+        );
+    }
+
+    #[Test]
     public function pic_can_request_revision_from_final_approval(): void
     {
         $this->bimtek->update(['status' => 'disetujui_final']);
